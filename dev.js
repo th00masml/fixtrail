@@ -130,7 +130,6 @@ async function checkRepo(at) {
     extra(search('repositories', `${words} archived:false`, '&sort=stars&per_page=6'), missing, 'similar projects'),
   ])
   const b = board(full, '', CHECK, AREAS), home = ['Project page', describe(repo), [['Open on GitHub', repo.html_url]]]
-  b.set.findings = findings
   lay(b, findings, blob, home)
   if (!findings.length) b.add(1, 'Mistakes', 'Nothing found by these checks', RULES_ONLY)
   // Where the project could go next: what its users ask for, and what others in the field have built.
