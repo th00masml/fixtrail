@@ -1,5 +1,5 @@
 // Turns a table (pasted from a spreadsheet, typed, or a CSV file) into a map. One row is one card.
-const COLUMNS = ['name', 'kind', 'area', 'stands on', 'description']
+const COLUMNS = ['name', 'kind', 'area', 'stands on', 'description', 'link']
 
 export const STARTER = `Name, Kind, Area, Stands on, Description
 Talks with customers, Sources, Service, , Ten short interviews
@@ -36,10 +36,10 @@ export function readTable(text) {
   const place = (list, name) => { const i = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase()); return i < 0 ? list.push({name, about: ''}) - 1 : i }
   rows.forEach((row, i) => {
     if (titled && !i || !row.some(Boolean)) return
-    const [name, kind, area, from, text] = at.map(c => row[c] || ''), key = name.toLowerCase()
+    const [name, kind, area, from, text, link] = at.map(c => row[c] || ''), key = name.toLowerCase()
     if (!name) throw new Error(`Row ${i + 1} has no name.`)
     if (byName.has(key)) throw new Error(`Rows ${byName.get(key).row} and ${i + 1} have the same name: ${name}.`)
-    const item = {id: String(items.length + 1), name, kind: place(kinds, kind || 'Cards'), area: place(areas, area || 'Everything'), text, from, row: i + 1}
+    const item = {id: String(items.length + 1), name, kind: place(kinds, kind || 'Cards'), area: place(areas, area || 'Everything'), text, from, row: i + 1, links: /^https?:\/\/\S+$/.test(link) ? [['Open the link', link]] : []}
     items.push(item); byName.set(key, item)
   })
   if (!items.length) throw new Error('Add at least one row below the headings.')
@@ -53,6 +53,16 @@ export function readTable(text) {
     }))]
   }
   return {kinds, areas, items}
+}
+
+// The way back: maps become one table. A card that is already there is kept once.
+export function writeTable(...sets) {
+  const rows = new Map(), quote = c => /[\t\n"]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c
+  for (const {kinds, areas, items} of sets) {
+    const name = new Map(items.map(i => [i.id, i.name]))
+    for (const i of items) if (!rows.has(i.name.toLowerCase())) rows.set(i.name.toLowerCase(), [i.name, kinds[i.kind].name, areas[i.area].name, i.from.map(id => name.get(id)).join('; '), i.text, i.links?.[0]?.[1] || ''])
+  }
+  return [['Name', 'Kind', 'Area', 'Stands on', 'Description', 'Link'], ...rows.values()].map(r => r.map(quote).join('\t')).join('\n')
 }
 
 // Spreadsheets save CSV as UTF-8 or, on many Windows computers in Central Europe, as Windows-1250.

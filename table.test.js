@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {STARTER, cells, decode, readTable} from './table.js'
+import {STARTER, cells, decode, readTable, writeTable} from './table.js'
 
 test('the starter table is a valid map', () => {
   const {kinds, areas, items} = readTable(STARTER)
@@ -30,6 +30,12 @@ test('mistakes name the row', () => {
   assert.throws(() => readTable('Name,Kind'), /at least one row/)
   assert.throws(() => readTable(''), /at least one row|no name/)
   assert.throws(() => readTable('PK\u0003'), /spreadsheet file/)
+})
+test('maps joined into one table keep links and lose nothing', () => {
+  const a = readTable('Name,Kind,Stands on,Description,Link\nA,x,,"one\ntwo",https://a.org/1\nB,y,A,,javascript:alert(1)'), b = readTable('Name,Kind,Stands on\nb,z,\nC,z,b')
+  const {items} = readTable(writeTable(a, b))
+  assert.deepEqual(items.map(i => i.name), ['A', 'B', 'C']); assert.equal(items[0].text, 'one\ntwo')
+  assert.deepEqual(items.map(i => i.links.length), [1, 0, 0]); assert.deepEqual(items[2].from, ['2'])
 })
 test('older Windows encoding', () => assert.equal(decode(Uint8Array.from([0xb3, 0xf3, 0x9f])), 'łóź'))
 test('a quote inside a cell stays as typed', () => assert.deepEqual(cells('a "b",c'), [['a "b"', 'c']]))
