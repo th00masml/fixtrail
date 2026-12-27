@@ -3,7 +3,7 @@
 import {STARTER, decode, readTable, writeTable} from './table.js'
 import {run} from './dev.js'
 import {guess} from './review.js'
-import {badge, prompt} from './actions.js'
+import {badge, prompt, since} from './actions.js'
 
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -236,13 +236,21 @@ const PLAN = {
 let busy = 0
 const kind = () => paste.value.trim() ? $('as').value || guess(paste.value).kind : ''
 function plan() { busy++; const [verb, note] = PLAN[kind()]; $('go').textContent = kind() === 'repo' && guess(paste.value).pull ? 'Check pull request' : verb; $('go').disabled = !kind(); tell(note) }
+// The names of the problems found stay in this browser. A check that missed some files is not compared, because they would look solved.
+function remember(made) {
+  if (!made.whole) return
+  try {
+    const past = JSON.parse(localStorage.getItem('knowledge-map-checks') || '{}'), {[made.share]: old, ...rest} = past
+    localStorage.setItem('knowledge-map-checks', JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-49), [made.share, since(made, old)]])))
+  } catch { /* without storage every check is a first one */ }
+}
 async function answer() {
   if (!kind()) return
   const turn = ++busy; $('go').disabled = true; tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
   try {
     const made = await run(paste.value, kind())
     if (turn !== busy) return
-    maps.set(ANSWER, made); $('ask').close(); show(ANSWER); $('go').disabled = false
+    remember(made); maps.set(ANSWER, made); $('ask').close(); show(ANSWER); $('go').disabled = false
   } catch (error) { if (turn === busy) { tell(error.message, true); $('go').disabled = false } }
 }
 function help(text, now) { if (text !== undefined) { paste.value = text; $('as').value = '' } plan(); if (!$('ask').open) $('ask').showModal(); if (now) answer() }

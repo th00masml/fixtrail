@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {badge, prompt, ready} from './actions.js'
+import {badge, prompt, ready, since} from './actions.js'
 
 const repo = {name: 'shop', html_url: 'https://github.com/ann/shop', default_branch: 'dev/next', language: 'JavaScript', description: 'Sells & ships #1'}
 const files = (...paths) => paths.map(path => ({path, type: 'blob', size: 1}))
@@ -32,4 +32,13 @@ test('the prompt lists every problem with its place and asks for a check first',
 })
 test('the badge names the result and its month, and leads to a fresh check', () => {
   assert.equal(badge({full: 'ann/shop', passed: 11, total: 12}, 'https://x.org/', new Date(2026, 11, 5)), '[![Knowledge map: 11 of 12 checks](https://img.shields.io/badge/knowledge_map-11_of_12_checks%2C_Dec_2026-e6ad3c)](https://x.org/#check/ann/shop)')
+})
+test('a second check says what is gone and what is new', () => {
+  const made = (...found) => ({about: 'x', areas: [], items: [], findings: found.map(f => ({found: f}))})
+  const first = since(made('A', 'B'), undefined, '2026-12-01')
+  assert.deepEqual(first, {date: '2026-12-01', found: ['A', 'B']})
+  const second = made('B', 'C'); since(second, first, '2026-12-20')
+  assert.deepEqual(second.items.map(i => i.name), ['No longer found: A', 'New: C'])
+  assert.equal(second.about, 'Since 2026-12-01: 1 no longer found, 1 new. x')
+  const same = made('A', 'B'); since(same, first); assert.equal(same.about, 'The same problems as on 2026-12-01. x'); assert.equal(same.items.length, 0)
 })

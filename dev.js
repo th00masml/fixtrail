@@ -130,6 +130,7 @@ async function checkRepo(at) {
     extra(search('repositories', `${words} archived:false`, '&sort=stars&per_page=6'), missing, 'similar projects'),
   ])
   const b = board(full, '', CHECK, AREAS), home = ['Project page', describe(repo), [['Open on GitHub', repo.html_url]]]
+  b.set.findings = findings
   lay(b, findings, blob, home)
   if (!findings.length) b.add(1, 'Mistakes', 'Nothing found by these checks', RULES_ONLY)
   // Where the project could go next: what its users ask for, and what others in the field have built.
@@ -145,6 +146,7 @@ async function checkRepo(at) {
     for (const r of others) b.add(3, 'Growth', r.full_name, describe(r), [step], repoCard(r))
   }
   b.set.about = `Read ${files.length} of ${plural(own.length, 'code file')}${own.length > READ ? ', the largest ones' : ''}. ${passed} of ${total} project checks passed. ${missing.length ? `Could not check: ${short(missing.join(', '), 80)}. ` : ''}${truncated ? 'The file list was too long to read whole. ' : ''}${RULES_ONLY}`
+  b.set.whole = !missing.length
   b.set.score = {full, passed, total}
   b.set.share = `check/${full}`
   return b.set
@@ -172,6 +174,7 @@ async function checkUser(user) {
   b.set.findings = [...shared.values()].flat()
   const stopped = done.find(d => d.reason)
   b.set.about = `${stopped ? `${repos(picked.length - read.length)} could not be read. ${stopped.reason.message} ` : ''}Read ${repos(read.length)}, up to ${FEW} files in each${left.length ? ` (${left.join(', ')})` : ''}. Click one and check it for more. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}${RULES_ONLY}`
+  b.set.whole = !missing.length && !stopped
   b.set.share = 'check/' + name
   return b.set
 }

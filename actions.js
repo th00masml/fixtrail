@@ -55,3 +55,19 @@ export function badge({full, passed, total}, page, now = new Date()) {
   const month = now.toLocaleString('en', {month: 'short', year: 'numeric'}), color = passed === total ? '4fc0ae' : passed / total >= .7 ? 'e6ad3c' : 'ff62a5'
   return `[![Knowledge map: ${said}](https://img.shields.io/badge/${part('knowledge map')}-${part(`${said}, ${month}`)}-${color})](${page}#check/${full})`
 }
+
+// Compares a check with the one before it, and adds what is gone and what is new to the map. Returns what to remember.
+export function since(set, old, today = new Date().toISOString().slice(0, 10)) {
+  const label = f => f.repo ? `${f.repo.name}: ${f.found}` : f.found, found = [...new Set(set.findings.map(label))]
+  if (old) {
+    const gone = old.found.filter(f => !found.includes(f)), fresh = found.filter(f => !old.found.includes(f))
+    if (gone.length || fresh.length) {
+      const area = set.areas.push({name: 'Since last time', about: 'Compared with ' + old.date}) - 1
+      const card = (name, text, from) => set.items.push({id: String(set.items.length + 1), name, kind: 1, area, text, from, links: []})
+      for (const f of gone) card('No longer found: ' + f, `It was there on ${old.date}.`, [])
+      for (const f of fresh) card('New: ' + f, `It was not there on ${old.date}. The code may have changed, or a new security hole was made public.`, [])
+    }
+    set.about = `${gone.length || fresh.length ? `Since ${old.date}: ${gone.length} no longer found, ${fresh.length} new.` : `The same problems as on ${old.date}.`} ${set.about}`
+  }
+  return {date: today, found}
+}
