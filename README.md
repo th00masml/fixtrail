@@ -19,7 +19,7 @@ Press **Code help** and paste one of these. The page works out which one it is. 
 | An error message | People who had the same error, each linked to the answer that helped |
 | A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click |
 
-Press **Keep** to add an answer to your own map. Over time it becomes a log of your errors and their fixes.
+Press **Next steps** on an answer for a prompt that hands all problems to an AI assistant, or to add an answer to your own map. Over time it becomes a log of your errors and their fixes.
 
 A link such as `https://th00masml.github.io/knowledge-map/#check/expressjs/express` opens a fresh check of that repository. Leave out the project name to check the account.
 

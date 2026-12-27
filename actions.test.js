@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ready} from './actions.js'
+import {prompt, ready} from './actions.js'
 
 const repo = {name: 'shop', html_url: 'https://github.com/ann/shop', default_branch: 'dev/next', language: 'JavaScript', description: 'Sells & ships #1'}
 const files = (...paths) => paths.map(path => ({path, type: 'blob', size: 1}))
@@ -24,4 +24,9 @@ test('the test workflow fits the project, and is left out when it would be a gue
   assert.equal(make('JavaScript', {scripts: {test: 'x'}}, 'a.test.js', 'yarn.lock'), undefined)
   assert.equal(make('Python', undefined, 'a.py'), undefined)
   assert.equal(make('Rust', undefined, 'tests/a.rs'), undefined)
+})
+test('the prompt lists every problem with its place and asks for a check first', () => {
+  const f = {found: 'Text is run as code', why: 'a\nb', how: 'Use JSON.parse.', places: Array.from({length: 23}, (_, i) => ({path: 'a.js', line: i + 1}))}
+  const out = prompt('ann/shop', [f, {...f, found: 'No README', places: [], repo: {name: 'two'}}])
+  assert.match(out, /in ann\/shop\.[\s\S]*can be wrong[\s\S]*1\. Text is run as code\n   Why it matters: a b\n[\s\S]*Where: a\.js:1, [\s\S]*a\.js:20 and 3 more\n\n2\. No README \(two\)/)
 })

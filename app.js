@@ -3,6 +3,7 @@
 import {STARTER, decode, readTable, writeTable} from './table.js'
 import {run} from './dev.js'
 import {guess} from './review.js'
+import {prompt} from './actions.js'
 
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -38,7 +39,7 @@ function menu(value) {
 
 function load() {
   set = maps.get(dataName())
-  $('keep').hidden = dataName() !== ANSWER; $('about').textContent = set.about; $('title').textContent = set.name
+  $('more').hidden = dataName() !== ANSWER; $('about').textContent = set.about; $('title').textContent = set.name
   $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name)))
@@ -160,7 +161,8 @@ function pick(n) {
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
   const card = sel
   $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).map(([label, url]) => el('a', {href: url, target: '_blank', rel: 'noopener', textContent: label})),
-    ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo, true)})] : [])
+    ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo, true)})] : [],
+    ...card.findings ? [el('button', {type: 'button', className: 'main', textContent: 'Copy prompt for AI', onclick: () => { steps(); copy(prompt(set.name, card.findings)) }})] : [])
   const list = (title, items) => items.length ? [el('h4', {textContent: title}), ...items.map(m => el('button', {type: 'button', className: 'k' + m.tint, textContent: m.name, onclick: () => { if (!m.show) reset(); pick(m) }}))] : []
   $('i-l').replaceChildren(
     ...list('Stands on', L.filter(l => l.b === sel).map(l => l.a)),
@@ -250,7 +252,19 @@ paste.addEventListener('input', plan); $('as').addEventListener('input', plan)
 paste.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || ['repo', 'user'].includes(guess(paste.value).kind))) { e.preventDefault(); answer() } })
 $('ask').addEventListener('submit', e => { e.preventDefault(); answer() })
 $('ask').addEventListener('click', e => { if (e.target.dataset.try) { help(e.target.dataset.try); $('go').focus() } })
-$('keep').onclick = () => { edit(writeTable(...maps.has(OWN) ? [maps.get(OWN)] : [], set)); if (!$('show').disabled) say('Added to your table. Press Show map to save it.') }
+// The text is also shown, so it can be checked, and copied by hand where the browser does not allow it.
+async function copy(text) {
+  $('copied').value = text; $('copied').hidden = false
+  try { await navigator.clipboard.writeText(text); $('next-state').textContent = 'Copied. This is the text:' }
+  catch { $('copied').select(); $('next-state').textContent = 'Press Ctrl+C to copy this text:' }
+}
+function steps() {
+  $('step-prompt').hidden = !set.findings?.length
+  $('copied').hidden = true; $('next-state').textContent = ''; $('next').showModal()
+}
+$('more').onclick = steps
+$('prompt').onclick = () => copy(prompt(set.name, set.findings))
+$('keep').onclick = () => { $('next').close(); edit(writeTable(...maps.has(OWN) ? [maps.get(OWN)] : [], set)); if (!$('show').disabled) say('Added to your table. Press Show map to save it.') }
 
 /* ---- your own data ---- */
 const table = $('table'), say = (text, bad = false) => { $('state').textContent = text; $('state').classList.toggle('bad', bad); $('show').disabled = bad }

@@ -45,7 +45,7 @@
 </div>
 <main id="output" class="node">
   <div class="bar"><h2 id="title">Map</h2><span id="count" role="status"></span>
-    <button type="button" id="keep" hidden>Keep</button>
+    <button type="button" id="more" hidden>Next steps</button>
     <button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
   <div id="view">
     <div id="world"><div id="frames"></div><svg id="edges" aria-hidden="true"></svg><div id="cards"></div></div>
@@ -71,6 +71,17 @@
       <p id="ask-state" class="state" role="status"></p>
       <div class="acts"><button id="go" class="main go">Go</button>
         <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
+    </div>
+  </form>
+</dialog>
+<dialog id="next" class="node sheet" aria-labelledby="next-t">
+  <form method="dialog">
+    <div class="bar"><h2 id="next-t">Next steps</h2><button>Close</button></div>
+    <div class="body">
+      <div class="step" id="step-prompt"><button type="button" id="prompt" class="main go">Copy prompt for AI</button><p>All problems with their places, ready to paste into Claude, Cursor or Copilot.</p></div>
+      <div class="step"><button type="button" id="keep" class="main">Keep in my map</button><p>Adds these cards to your own data in this browser.</p></div>
+      <p id="next-state" class="state" role="status"></p>
+      <textarea id="copied" rows="8" readonly hidden spellcheck="false" aria-label="Copied text"></textarea>
     </div>
   </form>
 </dialog>

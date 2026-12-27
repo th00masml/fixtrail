@@ -30,3 +30,21 @@ export function ready(found, {repo, tree, pkg}) {
     if (run) return open('.github/workflows/test.yml', `name: Tests\non: [push, pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n${run.map(s => `      - ${s}\n`).join('')}`, 'Create the test workflow on GitHub')
   }
 }
+
+// A request for a coding assistant. The findings can be wrong, so it asks for a check before each change.
+export function prompt(name, findings) {
+  const place = p => p.path + (p.line ? ':' + p.line : '')
+  return `Fix the problems below in ${name}.
+
+For each one:
+1. Open the place and check that the problem is real. This list comes from fixed rules and can be wrong. If it is not a problem, say why and leave the code alone.
+2. Make the smallest change that solves it and keep everything else working.
+3. Run the tests. Add one where the mistake could come back.
+Never print the value of a key or password you find.
+
+${findings.map((f, i) => {
+    const more = f.places.length - 20, where = f.places.slice(0, 20).map(place).join(', ') + (more > 0 ? ` and ${more} more` : '')
+    return `${i + 1}. ${f.found}${f.repo ? ` (${f.repo.name || f.repo})` : ''}\n   Why it matters: ${f.why.replace(/\n+/g, ' ')}\n   What to do: ${f.how}${where ? `\n   Where: ${where}` : ''}`
+  }).join('\n\n')}
+`
+}

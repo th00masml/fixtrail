@@ -49,13 +49,14 @@ const CHECK = [['Where', 'Files and places that were read'], ['Found', 'What sta
 
 // Findings become chains: where, what, the step, and the place to go.
 function lay(b, findings, link, base) {
+  b.set.findings = findings
   for (const f of findings) {
     const files = [...new Set(f.places.map(p => p.path))]
     const where = files.length ? files.slice(0, 3).map(path => b.add(0, f.area, path, plural(f.places.filter(p => p.path === path).length, 'place') + ' to look at here.', [], {links: link ? [['Open the file', link({path})]] : []})) : base ? [b.add(0, 'Project', base[0], base[1], [], {links: base[2]})] : []
     const spots = f.places.slice(0, 8), more = f.places.length - spots.length, label = p => p.path + (p.line ? `, line ${p.line}` : '')
     const list = spots.length ? `\n\n${link ? '' : spots.map(label).join('\n')}${more > 0 ? `${link ? '' : '\n'}And ${more} more.` : ''}`.trimEnd() : ''
-    const found = b.add(1, f.area, f.found, f.why + list, where, {links: [...(f.links || []), ...(link ? spots.map(p => [label(p), link(p)]) : [])]})
-    b.add(3, f.area, f.read[0], 'A good place to read more.', [b.add(2, f.area, f.fix, f.how, [found], {links: f.make ? [f.make] : []})], {links: [['Open the page', f.read[1]]]})
+    const found = b.add(1, f.area, f.found, f.why + list, where, {links: [...(f.links || []), ...(link ? spots.map(p => [label(p), link(p)]) : [])], findings: [f]})
+    b.add(3, f.area, f.read[0], 'A good place to read more.', [b.add(2, f.area, f.fix, f.how, [found], {links: f.make ? [f.make] : [], findings: [f]})], {links: [['Open the page', f.read[1]]]})
   }
 }
 const RULES_ONLY = 'Fixed rules, not a person: check each finding yourself, and expect some to be missed.'
@@ -163,10 +164,11 @@ async function checkUser(user) {
   }
   for (const [found, cases] of [...shared].sort((a, b) => b[1].length - a[1].length)) {
     const [f] = cases, same = cases.every(c => c.why === f.why)
-    const what = b.add(1, f.area, found, `In ${cases.length} of ${repos(read.length)}.\n\n${same ? f.why : cases.map(c => `${c.repo.name}: ${c.why}`).join('\n\n')}`, cases.map(c => c.id), {links: cases.map(c => [c.repo.name, c.link])})
-    b.add(2, f.area, f.fix, f.how, [what], {links: [...cases.filter(c => c.make).map(c => [`${c.repo.name}: ${c.make[0]}`, c.make[1]]), [f.read[0], f.read[1]]]})
+    const what = b.add(1, f.area, found, `In ${cases.length} of ${repos(read.length)}.\n\n${same ? f.why : cases.map(c => `${c.repo.name}: ${c.why}`).join('\n\n')}`, cases.map(c => c.id), {links: cases.map(c => [c.repo.name, c.link]), findings: cases})
+    b.add(2, f.area, f.fix, f.how, [what], {links: [...cases.filter(c => c.make).map(c => [`${c.repo.name}: ${c.make[0]}`, c.make[1]]), [f.read[0], f.read[1]]], findings: cases})
   }
   const left = [live.length > picked.length && `${live.length - picked.length} older ones not read`, all.length > live.length && `${all.length - live.length} skipped as copies, archived or empty`].filter(Boolean)
+  b.set.findings = [...shared.values()].flat()
   const stopped = done.find(d => d.reason)
   b.set.about = `${stopped ? `${repos(picked.length - read.length)} could not be read. ${stopped.reason.message} ` : ''}Read ${repos(read.length)}, up to ${FEW} files in each${left.length ? ` (${left.join(', ')})` : ''}. Click one and check it for more. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}${RULES_ONLY}`
   b.set.share = 'check/' + name

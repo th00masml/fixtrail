@@ -112,11 +112,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0 0}dt{c
 .as{display:flex;align-items:center;gap:10px;color:var(--mute);white-space:nowrap}.as select{color:var(--text)}
 #ask .acts{align-items:center}
 #i-o{display:grid;gap:6px;justify-items:start;margin-top:12px}#i-o a{overflow-wrap:anywhere}#i-d{overflow-wrap:anywhere}
-.bar #keep{color:var(--text);border:1px solid var(--line);padding:0 10px}
+.step{display:grid;grid-template-columns:210px 1fr;gap:6px 16px;align-items:center}.step p{color:var(--mute)}
+.bar #more{white-space:nowrap;color:var(--text);border:1px solid var(--line);padding:0 10px}
 .quiet{color:var(--mute)}
 
 @media (max-width:820px){
   .main{min-height:40px}
+  .step{grid-template-columns:1fr}
   .sheet textarea,input[type=search],select{font-size:16px}
   body{display:flex;flex-direction:column;height:100dvh}
   #wires,#hint,.port{display:none}
