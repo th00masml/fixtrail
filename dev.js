@@ -145,6 +145,7 @@ async function checkRepo(at) {
     for (const r of others) b.add(3, 'Growth', r.full_name, describe(r), [step], repoCard(r))
   }
   b.set.about = `Read ${files.length} of ${plural(own.length, 'code file')}${own.length > READ ? ', the largest ones' : ''}. ${passed} of ${total} project checks passed. ${missing.length ? `Could not check: ${short(missing.join(', '), 80)}. ` : ''}${truncated ? 'The file list was too long to read whole. ' : ''}${RULES_ONLY}`
+  b.set.score = {full, passed, total}
   b.set.share = `check/${full}`
   return b.set
 }

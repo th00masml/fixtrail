@@ -3,7 +3,7 @@
 import {STARTER, decode, readTable, writeTable} from './table.js'
 import {run} from './dev.js'
 import {guess} from './review.js'
-import {prompt} from './actions.js'
+import {badge, prompt} from './actions.js'
 
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -259,11 +259,12 @@ async function copy(text) {
   catch { $('copied').select(); $('next-state').textContent = 'Press Ctrl+C to copy this text:' }
 }
 function steps() {
-  $('step-prompt').hidden = !set.findings?.length
+  $('step-badge').hidden = !set.score; $('step-prompt').hidden = !set.findings?.length
   $('copied').hidden = true; $('next-state').textContent = ''; $('next').showModal()
 }
 $('more').onclick = steps
 $('prompt').onclick = () => copy(prompt(set.name, set.findings))
+$('badge').onclick = () => copy(badge(set.score, location.origin + location.pathname))
 $('keep').onclick = () => { $('next').close(); edit(writeTable(...maps.has(OWN) ? [maps.get(OWN)] : [], set)); if (!$('show').disabled) say('Added to your table. Press Show map to save it.') }
 
 /* ---- your own data ---- */
