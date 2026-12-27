@@ -1,0 +1,27 @@
+// node --test
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ready} from './actions.js'
+
+const repo = {name: 'shop', html_url: 'https://github.com/ann/shop', default_branch: 'dev/next', language: 'JavaScript', description: 'Sells & ships #1'}
+const files = (...paths) => paths.map(path => ({path, type: 'blob', size: 1}))
+const text = link => new URL(link[1]).searchParams.get('value')
+
+test('missing files open on GitHub filled in', () => {
+  const link = ready('No .gitignore', {repo, tree: []})
+  assert.match(link[1], /^https:\/\/github\.com\/ann\/shop\/new\/dev%2Fnext\?filename=\.gitignore&value=/)
+  assert.match(text(link), /^node_modules\/\n[\s\S]*\.env\n/)
+  assert.match(text(ready('No README', {repo, tree: [], pkg: {scripts: {start: 'x'}}})), /^# shop\n\nSells & ships #1\n[\s\S]*npm start/)
+  assert.equal(ready('Very long files', {repo, tree: []}), undefined)
+})
+test('the test workflow fits the project, and is left out when it would be a guess', () => {
+  const make = (language, pkg, ...paths) => ready('No automatic checks', {repo: {...repo, language}, pkg, tree: files(...paths)})
+  assert.match(text(make('JavaScript', {scripts: {test: 'x'}}, 'a.test.js', 'package-lock.json')), /setup-node@v7\n        with:\n          node-version: 24\n      - run: npm ci\n      - run: npm test\n$/)
+  assert.match(text(make('JavaScript', undefined, 'a.test.js')), /run: node --test\n$/)
+  assert.match(text(make('Python', undefined, 'test_a.py', 'requirements.txt')), /pip install -r requirements\.txt\n[\s\S]*run: pytest\n$/)
+  assert.match(text(make('Go', undefined, 'a_test.go', 'go.mod')), /go test/)
+  assert.equal(make('JavaScript', {}, 'a.test.js'), undefined)
+  assert.equal(make('JavaScript', {scripts: {test: 'x'}}, 'a.test.js', 'yarn.lock'), undefined)
+  assert.equal(make('Python', undefined, 'a.py'), undefined)
+  assert.equal(make('Rust', undefined, 'tests/a.rs'), undefined)
+})

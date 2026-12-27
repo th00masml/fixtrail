@@ -1,5 +1,6 @@
 // Asks GitHub, Stack Overflow and OSV, and lays the answer out as a map. No key and no server of our own.
 import {AREAS, added, guess, pasted, project, review, searchable, sources, isTest} from './review.js'
+import {ready} from './actions.js'
 
 const READ = 24
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, people = n => n === 1 ? '1 person' : `${n} people`, repos = n => n === 1 ? '1 repository' : `${n} repositories`
@@ -54,7 +55,7 @@ function lay(b, findings, link, base) {
     const spots = f.places.slice(0, 8), more = f.places.length - spots.length, label = p => p.path + (p.line ? `, line ${p.line}` : '')
     const list = spots.length ? `\n\n${link ? '' : spots.map(label).join('\n')}${more > 0 ? `${link ? '' : '\n'}And ${more} more.` : ''}`.trimEnd() : ''
     const found = b.add(1, f.area, f.found, f.why + list, where, {links: [...(f.links || []), ...(link ? spots.map(p => [label(p), link(p)]) : [])]})
-    b.add(3, f.area, f.read[0], 'A good place to read more.', [b.add(2, f.area, f.fix, f.how, [found])], {links: [['Open the page', f.read[1]]]})
+    b.add(3, f.area, f.read[0], 'A good place to read more.', [b.add(2, f.area, f.fix, f.how, [found], {links: f.make ? [f.make] : []})], {links: [['Open the page', f.read[1]]]})
   }
 }
 const RULES_ONLY = 'Fixed rules, not a person: check each finding yourself, and expect some to be missed.'
@@ -114,6 +115,7 @@ async function inspect(repo, limit, missing) {
   if (packages?.bad.length) findings.unshift({area: 'Safety', found: 'Packages with known security holes', why: `${packages.bad.length} of ${plural(packages.checked, 'direct package')}, checked by exact version, including those used only for development:\n${packages.bad.slice(0, 12).map(p => `${p.package.name} ${p.version}: ${plural(p.count, 'known hole')}`).join('\n')}`, fix: 'Update the packages with holes', how: 'Start with those that run in production. npm audit fix or pip-audit shows the safe version. Run the tests afterwards.', read: ['OSV: list of known holes', 'https://osv.dev/list'],
     places: [{path: lock ? 'package-lock.json' : 'requirements.txt'}], links: packages.bad.slice(0, 8).map(p => [p.package.name, `https://osv.dev/list?q=${encodeURIComponent(p.package.name)}&ecosystem=${p.package.ecosystem}`])})
   findings.sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area))
+  for (const f of findings) f.make = ready(f.found, {repo, tree, pkg})
   return {findings, files, own, truncated, blob, total: base.total, passed: base.total - base.found.length}
 }
 
@@ -162,7 +164,7 @@ async function checkUser(user) {
   for (const [found, cases] of [...shared].sort((a, b) => b[1].length - a[1].length)) {
     const [f] = cases, same = cases.every(c => c.why === f.why)
     const what = b.add(1, f.area, found, `In ${cases.length} of ${repos(read.length)}.\n\n${same ? f.why : cases.map(c => `${c.repo.name}: ${c.why}`).join('\n\n')}`, cases.map(c => c.id), {links: cases.map(c => [c.repo.name, c.link])})
-    b.add(2, f.area, f.fix, f.how, [what], {links: [[f.read[0], f.read[1]]]})
+    b.add(2, f.area, f.fix, f.how, [what], {links: [...cases.filter(c => c.make).map(c => [`${c.repo.name}: ${c.make[0]}`, c.make[1]]), [f.read[0], f.read[1]]]})
   }
   const left = [live.length > picked.length && `${live.length - picked.length} older ones not read`, all.length > live.length && `${all.length - live.length} skipped as copies, archived or empty`].filter(Boolean)
   const stopped = done.find(d => d.reason)
