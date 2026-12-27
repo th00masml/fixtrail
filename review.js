@@ -26,7 +26,7 @@ const RULES = [
   {area: 'Safety', found: 'Text is run as code in Python', why: 'Whoever controls the text controls the program.', fix: 'Read data without running it', how: 'Use json.loads or ast.literal_eval for data, and a dictionary of functions for choices.', read: ['Python: ast.literal_eval', PY('library/ast.html')],
     py: /(?<![.\w])(?:eval|exec)\s*\(/g},
   {area: 'Safety', found: 'Certificate checks are switched off', why: 'Someone between you and the server can read and change the traffic.', fix: 'Turn certificate checks back on', how: 'For an internal server, add its certificate to the trusted ones instead of trusting everyone.', read: ['OWASP: secure connections', OWASP('Transport_Layer_Security')],
-    js: /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED/g, py: /\bverify\s*=\s*False\b/g, go: /InsecureSkipVerify\s*:\s*true/g},
+    js: /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\b["'\]]*\s*=(?!=)/g, py: /\bverify\s*=\s*False\b/g, go: /InsecureSkipVerify\s*:\s*true/g},
   {area: 'Safety', found: 'Old hash function (MD5 or SHA-1)', why: 'Fine for spotting changed files, unsafe for passwords and signatures.', fix: 'Pick a hash that fits the purpose', how: 'Use Argon2id or bcrypt for passwords and SHA-256 for signatures.', read: ['OWASP: storing passwords', OWASP('Password_Storage')],
     js: /createHash\s*\(\s*["'](?:md5|sha1)["']/gi, py: /\bhashlib\.(?:md5|sha1)\s*\(/g, php: /(?<![\w>])(?:md5|sha1)\s*\(/g, java: /getInstance\s*\(\s*"(?:MD5|SHA-?1)"/gi, go: /\b(?:md5|sha1)\.(?:New|Sum)\b/g},
   {area: 'Safety', found: 'Data loaded in a way that can run code', why: 'A crafted file can take over the program when it is opened.', fix: 'Load data with a safe format', how: 'Use JSON, or yaml.safe_load. Open pickle files only when you made them yourself.', read: ['OWASP: loading objects', OWASP('Deserialization')],
@@ -119,11 +119,13 @@ export function project({repo, tree, pkg, now = Date.now()}) {
   return {total: checks.length, found: checks.filter(([bad]) => bad).map(([bad, c]) => ({area: 'Project', ...c, places: bad === true ? [] : bad}))}
 }
 
-// Works out what was pasted: a repository, a change, an error, code, or words to search for.
+// Works out what was pasted: an account, a repository, a change, an error, code, or words to search for.
 export function guess(text) {
   text = text.trim()
   const at = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w-]+)\/([\w.-]+)(?:\/pull\/(\d+))?\S*$/i.exec(text) || /^([\w-]+)\/([\w.-]+)$/.exec(text)
   if (at) return {kind: 'repo', owner: at[1], name: at[2].replace(/\.git$/, ''), pull: at[3]}
+  const user = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|@)([\w-]+)\/?(?:\?\S*)?$/i.exec(text)
+  if (user) return {kind: 'user', user: user[1]}
   if (!text) return {kind: ''}
   if (/^@@ -\d/m.test(text)) return {kind: 'code'}
   if (/^\s+at .+[:(]|^Traceback \(most recent|^\s+File ".+", line \d+|^panic: /m.test(text)) return {kind: 'error'}

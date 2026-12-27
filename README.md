@@ -12,6 +12,7 @@ Press **Code help** and paste one of these. The page works out which one it is. 
 
 | You paste | You get |
 |---|---|
+| `@name` of a GitHub account | Its public repositories beside the problems they share, so you see which fix helps the most of them |
 | A repository, such as `github.com/expressjs/express` | A code review, project checks, packages with known security holes, the most wanted requests and similar projects |
 | A pull request link | A review of the added lines, plus its size, tests and description |
 | Code or a diff | The same code review, done in your browser |
@@ -20,24 +21,24 @@ Press **Code help** and paste one of these. The page works out which one it is. 
 
 Press **Keep** to add an answer to your own map. Over time it becomes a log of your errors and their fixes.
 
-A link such as `https://th00masml.github.io/knowledge-map/#check/expressjs/express` opens a fresh check of that repository.
+A link such as `https://th00masml.github.io/knowledge-map/#check/expressjs/express` opens a fresh check of that repository. Leave out the project name to check the account.
 
 ## What the review can and cannot do
 
 It looks for about twenty well-known mistakes, such as keys in the code, queries glued from text, swallowed errors and missing tests. These are fixed rules, not a person or an AI model. They can be wrong and they miss problems in the logic, so check each finding.
 
 - JavaScript, TypeScript and Python have the most rules. PHP, Java, C# and Go have a few.
-- In a repository it reads the 24 largest code files and says how many there are.
+- In a repository it reads the 24 largest code files and says how many there are. For an account it reads the 12 repositories changed last, six files in each, and leaves out forks, archived and empty ones.
 - Packages are checked when `package-lock.json` or `requirements.txt` gives exact versions.
 - Private repositories cannot be read. Paste their code instead.
-- GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two of each.
+- GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two of each, an account check up to 13 requests.
 
 ## What leaves your browser
 
 | You use | What is sent |
 |---|---|
 | Pasted code, your own table | Nothing |
-| A repository or pull request | Its name to GitHub, and package names with versions to [OSV](https://osv.dev) |
+| An account, repository or pull request | Its name to GitHub, and package names with versions to [OSV](https://osv.dev) |
 | An error | One line of the message to Stack Overflow and GitHub. Paths, addresses, e-mails and long codes are removed first, but look it over if it may hold something private |
 | A search | Your words to GitHub |
 

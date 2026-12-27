@@ -2,7 +2,7 @@
 import {AREAS, added, guess, pasted, project, review, searchable, sources, isTest} from './review.js'
 
 const READ = 24
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, people = n => n === 1 ? '1 person' : `${n} people`
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, people = n => n === 1 ? '1 person' : `${n} people`, repos = n => n === 1 ? '1 repository' : `${n} repositories`
 const short = (text, n) => text.length > n ? text.slice(0, n).replace(/\s+\S*$/, '') + '…' : text
 const plain = html => html.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(c)).replace(/&amp;/g, '&')
 const tidy = markdown => markdown.replace(/<!--[\s\S]*?-->|<\/?\w+[^>\n]*>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*(?:```.*|#+ )/gm, '').replace(/\*\*|`/g, '').replace(/\n{3,}/g, '\n\n').trim()
@@ -99,27 +99,33 @@ async function holes(lock, needs) {
 const describe = r => [r.description, `${r.stargazers_count.toLocaleString('en')} stars. Last change ${r.pushed_at.slice(0, 10)}. ${r.license?.spdx_id && r.license.spdx_id !== 'NOASSERTION' ? `Licence: ${r.license.spdx_id}.` : 'No clear licence, so ask before you reuse it.'}`].filter(Boolean).join('\n\n')
 const repoCard = r => ({links: [['Open on GitHub', r.html_url]], repo: r.full_name})
 
-async function checkRepo(at) {
-  if (at.pull) return checkPull(at)
-  const repo = await github(`repos/${at.owner}/${at.name}`), full = repo.full_name, branch = repo.default_branch, missing = []
-  if (!repo.size) throw new Error('This repository is empty.')
-  const path = p => p.split('/').map(encodeURIComponent).join('/'), blob = p => `${repo.html_url}/blob/${path(branch)}/${path(p.path)}${p.line ? '#L' + p.line : ''}`
-  const raw = async p => (await ask(`https://raw.githubusercontent.com/${full}/${path(branch)}/${path(p)}`)).text()
-  const {tree, truncated} = await github(`repos/${full}/git/trees/${encodeURIComponent(branch)}?recursive=1`)
-  const own = sources(tree), picked = own.slice(0, READ), there = p => tree.some(f => f.path === p)
-  const words = repo.topics?.length ? repo.topics.slice(0, 2).map(t => 'topic:' + t).join(' ') : [...keywords(repo.description || repo.name).slice(0, 3), repo.language ? `language:"${repo.language}"` : ''].join(' ')
-  const optional = (p, read) => there(p) ? extra(raw(p).then(read), missing, p) : null
-  const [texts, pkg, lock, needs, wanted, similar] = await Promise.all([
-    Promise.all(picked.map(f => extra(raw(f.path), missing, f.path))), optional('package.json', JSON.parse), optional('package-lock.json', JSON.parse), optional('requirements.txt', String),
-    repo.has_issues && repo.open_issues_count ? extra(search('issues', `repo:${full} is:issue is:open sort:reactions-+1-desc`, '&per_page=3'), missing, 'open requests') : null,
-    extra(search('repositories', `${words} archived:false`, '&sort=stars&per_page=6'), missing, 'similar projects'),
-  ])
+// Reads one repository: its largest code files, what surrounds them, and its packages.
+async function inspect(repo, limit, missing) {
+  const branch = repo.default_branch, path = p => p.split('/').map(encodeURIComponent).join('/')
+  const blob = p => `${repo.html_url}/blob/${path(branch)}/${path(p.path)}${p.line ? '#L' + p.line : ''}`
+  const raw = async p => (await ask(`https://raw.githubusercontent.com/${repo.full_name}/${path(branch)}/${path(p)}`)).text()
+  const {tree, truncated} = await github(`repos/${repo.full_name}/git/trees/${encodeURIComponent(branch)}?recursive=1`)
+  const own = sources(tree), picked = own.slice(0, limit), optional = (p, read) => tree.some(f => f.path === p) ? extra(raw(p).then(read), missing, p) : null
+  const [texts, pkg, lock, needs] = await Promise.all([
+    Promise.all(picked.map(f => extra(raw(f.path), missing, f.path))), optional('package.json', JSON.parse), optional('package-lock.json', JSON.parse), optional('requirements.txt', String)])
   const files = picked.map((f, i) => ({path: f.path, text: texts[i]})).filter(f => f.text !== null)
   const base = project({repo, tree, pkg}), findings = [...review(files), ...base.found]
   const packages = await extra(holes(lock, needs), missing, 'known security holes')
-  if (packages?.bad.length) findings.unshift({area: 'Safety', found: `Packages with known security holes: ${packages.bad.length}`, why: `Checked ${plural(packages.checked, 'direct package')} by exact version, including those used only for development:\n${packages.bad.slice(0, 12).map(p => `${p.package.name} ${p.version}: ${plural(p.count, 'known hole')}`).join('\n')}`, fix: 'Update the packages with holes', how: 'Start with those that run in production. npm audit fix or pip-audit shows the safe version. Run the tests afterwards.', read: ['OSV: list of known holes', 'https://osv.dev/list'],
+  if (packages?.bad.length) findings.unshift({area: 'Safety', found: 'Packages with known security holes', why: `${packages.bad.length} of ${plural(packages.checked, 'direct package')}, checked by exact version, including those used only for development:\n${packages.bad.slice(0, 12).map(p => `${p.package.name} ${p.version}: ${plural(p.count, 'known hole')}`).join('\n')}`, fix: 'Update the packages with holes', how: 'Start with those that run in production. npm audit fix or pip-audit shows the safe version. Run the tests afterwards.', read: ['OSV: list of known holes', 'https://osv.dev/list'],
     places: [{path: lock ? 'package-lock.json' : 'requirements.txt'}], links: packages.bad.slice(0, 8).map(p => [p.package.name, `https://osv.dev/list?q=${encodeURIComponent(p.package.name)}&ecosystem=${p.package.ecosystem}`])})
   findings.sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area))
+  return {findings, files, own, truncated, blob, total: base.total, passed: base.total - base.found.length}
+}
+
+async function checkRepo(at) {
+  if (at.pull) return checkPull(at)
+  const repo = await github(`repos/${at.owner}/${at.name}`), full = repo.full_name, missing = []
+  if (!repo.size) throw new Error('This repository is empty.')
+  const words = repo.topics?.length ? repo.topics.slice(0, 2).map(t => 'topic:' + t).join(' ') : [...keywords(repo.description || repo.name).slice(0, 3), repo.language ? `language:"${repo.language}"` : ''].join(' ')
+  const [{findings, files, own, truncated, blob, total, passed}, wanted, similar] = await Promise.all([inspect(repo, READ, missing),
+    repo.has_issues && repo.open_issues_count ? extra(search('issues', `repo:${full} is:issue is:open sort:reactions-+1-desc`, '&per_page=3'), missing, 'open requests') : null,
+    extra(search('repositories', `${words} archived:false`, '&sort=stars&per_page=6'), missing, 'similar projects'),
+  ])
   const b = board(full, '', CHECK, AREAS), home = ['Project page', describe(repo), [['Open on GitHub', repo.html_url]]]
   lay(b, findings, blob, home)
   if (!findings.length) b.add(1, 'Mistakes', 'Nothing found by these checks', RULES_ONLY)
@@ -135,8 +141,33 @@ async function checkRepo(at) {
     const step = b.add(2, 'Growth', 'Compare with similar projects', 'Look at what they offer that this one does not, how they explain it, and what their users ask for.', [b.add(0, 'Project', ...home.slice(0, 2), [], {links: home[2]})])
     for (const r of others) b.add(3, 'Growth', r.full_name, describe(r), [step], repoCard(r))
   }
-  b.set.about = `Read ${files.length} of ${plural(own.length, 'code file')}${own.length > READ ? ', the largest ones' : ''}. ${base.total - base.found.length} of ${base.total} project checks passed. ${missing.length ? `Could not check: ${short(missing.join(', '), 80)}. ` : ''}${truncated ? 'The file list was too long to read whole. ' : ''}${RULES_ONLY}`
+  b.set.about = `Read ${files.length} of ${plural(own.length, 'code file')}${own.length > READ ? ', the largest ones' : ''}. ${passed} of ${total} project checks passed. ${missing.length ? `Could not check: ${short(missing.join(', '), 80)}. ` : ''}${truncated ? 'The file list was too long to read whole. ' : ''}${RULES_ONLY}`
   b.set.share = `check/${full}`
+  return b.set
+}
+
+// A whole account: every repository beside the problems it shares with the others, so one habit can fix many.
+const ACCOUNT = 12, FEW = 6
+async function checkUser(user) {
+  const all = await github(`users/${user}/repos?per_page=100&sort=pushed`), name = all[0]?.owner.login || user
+  const live = all.filter(r => !r.fork && !r.archived && r.size), picked = live.slice(0, ACCOUNT), missing = []
+  if (!live.length) throw new Error(`${name} has no public repositories to check. Copies of other projects, archived and empty ones are left out.`)
+  const done = await Promise.allSettled(picked.map(r => inspect(r, FEW, missing))), read = picked.flatMap((repo, i) => done[i].value ? [{repo, ...done[i].value}] : [])
+  if (!read.length) throw done[0].reason
+  const b = board('Account: ' + name, '', [['Repository', 'Last changed first'], ['Found', 'Shared problems are one card'], ['What to do', 'One step each']], ['Repositories', ...AREAS]), shared = new Map()
+  for (const r of read) {
+    const id = b.add(0, 'Repositories', r.repo.name, `${r.passed} of ${r.total} project checks passed. ${plural(r.findings.length, 'thing')} to look at.\n\n${describe(r.repo)}`, [], repoCard(r.repo))
+    for (const f of r.findings) shared.set(f.found, [...(shared.get(f.found) || []), {...f, id, repo: r.repo, link: f.places.length ? r.blob(f.places[0]) : r.repo.html_url}])
+  }
+  for (const [found, cases] of [...shared].sort((a, b) => b[1].length - a[1].length)) {
+    const [f] = cases, same = cases.every(c => c.why === f.why)
+    const what = b.add(1, f.area, found, `In ${cases.length} of ${repos(read.length)}.\n\n${same ? f.why : cases.map(c => `${c.repo.name}: ${c.why}`).join('\n\n')}`, cases.map(c => c.id), {links: cases.map(c => [c.repo.name, c.link])})
+    b.add(2, f.area, f.fix, f.how, [what], {links: [[f.read[0], f.read[1]]]})
+  }
+  const left = [live.length > picked.length && `${live.length - picked.length} older ones not read`, all.length > live.length && `${all.length - live.length} skipped as copies, archived or empty`].filter(Boolean)
+  const stopped = done.find(d => d.reason)
+  b.set.about = `${stopped ? `${repos(picked.length - read.length)} could not be read. ${stopped.reason.message} ` : ''}Read ${repos(read.length)}, up to ${FEW} files in each${left.length ? ` (${left.join(', ')})` : ''}. Click one and check it for more. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}${RULES_ONLY}`
+  b.set.share = 'check/' + name
   return b.set
 }
 
@@ -203,6 +234,11 @@ export const run = (text, kind = guess(text).kind) => {
   if (kind === 'error') return solve(text)
   if (kind === 'find') return find(text)
   const at = guess(text)
+  if (kind === 'user') {
+    const user = at.user || at.owner || /^[\w-]+$/.exec(text.trim())?.[0]
+    if (!user) throw new Error('Type the name of a GitHub account, for example @expressjs.')
+    return checkUser(user)
+  }
   if (at.kind !== 'repo') throw new Error('Paste the address of a repository, for example github.com/expressjs/express.')
   return checkRepo(at)
 }

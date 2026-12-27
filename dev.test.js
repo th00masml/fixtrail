@@ -11,7 +11,7 @@ const hits = (path, bad, good) => { assert.equal(names(bad, path).length, 1, bad
 
 test('works out what was pasted', () => {
   const kinds = {
-    'https://github.com/expressjs/express': 'repo', 'expressjs/express': 'repo', 'github.com/a/b.git': 'repo', 'https://github.com/a/b/tree/main/src?x=1': 'repo',
+    'https://github.com/expressjs/express': 'repo', 'expressjs/express': 'repo', '@expressjs': 'user', 'https://github.com/expressjs/': 'user', 'https://github.com/a?tab=repositories': 'user', '@babel/core': 'find', 'github.com/a/b.git': 'repo', 'https://github.com/a/b/tree/main/src?x=1': 'repo',
     "TypeError: Cannot read properties of undefined (reading 'map')": 'error', 'connect ECONNREFUSED 127.0.0.1:5432': 'error', 'npm ERR! code ERESOLVE': 'error',
     'Traceback (most recent call last):\n  File "a.py", line 3, in <module>\n    x = 1\nKeyError: 1': 'error',
     'const a = 1;\nif (a == 2) { throw new Error("no") }': 'code', 'def f(x=[]):\n    return x': 'code', '@@ -1 +1 @@\n-a\n+b': 'code',
@@ -82,6 +82,29 @@ test('trouble with the network is explained', async () => {
     await fails([reply(403, {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Date.now() / 1000 + 600)})], /Try again in about 1[01] minutes/)
     await fails([reply(500)], /did not answer \(500\)/)
     await fails([reply(200, {}, '{"size": 0}')], /empty/)
+  } finally { globalThis.fetch = real }
+})
+test('an account becomes one map with shared problems', async () => {
+  const real = globalThis.fetch, repo = (name, more) => ({name, full_name: 'ann/' + name, owner: {login: 'ann'}, html_url: 'https://github.com/ann/' + name, default_branch: 'main', size: 1, pushed_at: new Date().toISOString(), stargazers_count: 0, ...more})
+  let calls = 0
+  globalThis.fetch = async url => {
+    const body = url.includes('/users/') ? [repo('one'), repo('two'), repo('copy', {fork: true}), repo('old', {archived: true})] : url.includes('/trees/') ? {tree: [{type: 'blob', path: 'a.js', size: 9}]} : 'eval(x)'
+    if (url.includes('api.github.com')) calls++
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body))
+  }
+  try {
+    for (const [text, kind] of [['@ann'], ['ann', 'user']]) {
+      const set = await run(text, kind), at = name => set.items.find(i => i.name === name)
+      assert.deepEqual(set.items.filter(i => i.kind === 0).map(i => i.repo), ['ann/one', 'ann/two'])
+      assert.deepEqual(at('No licence').from, [at('one').id, at('two').id])
+      assert.equal(at('Text is run as code').links[1][1], 'https://github.com/ann/two/blob/main/a.js#L1')
+      assert.equal(set.share, 'check/ann'); assert.match(set.about, /Read 2 repositories.*2 skipped/)
+    }
+    assert.equal(calls, 6)
+    const all = globalThis.fetch, late = {status: 403, headers: {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Date.now() / 1000 + 600)}}
+    globalThis.fetch = async url => url.includes('ann/two/git') ? new Response('{}', late) : all(url)
+    assert.match((await run('@ann')).about, /^1 repository could not be read\. GitHub limits .*Try again in about 1[01] minutes\. Read 1 repository/)
+    globalThis.fetch = async () => new Response('[]'); await assert.rejects(run('@ann'), /no public repositories/)
   } finally { globalThis.fetch = real }
 })
 test('the page script has no syntax errors', () => {
