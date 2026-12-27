@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Knowledge map</title>
+<meta name="description" content="A canvas that files the same items by area, kind or number of links, and traces what each one stands on. With three sets of sample data.">
+<meta name="theme-color" content="#2b2d2d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<svg id="wires" aria-hidden="true"></svg>
+<div id="dock">
+  <header>
+    <h1>Knowledge map</h1>
+    <p id="about"></p>
+  </header>
+  <form id="controls">
+    <fieldset class="node" data-wire="example"><legend>Sample data</legend>
+      <select name="example" aria-label="Sample data"><option value="product">Product team</option><option value="shop">Online shop</option><option value="course">Learning plan</option></select>
+    </fieldset>
+    <fieldset class="node" data-wire="by"><legend>File by</legend>
+      <label><input type="radio" name="by" value="area" checked>area</label>
+      <label><input type="radio" name="by" value="kind">kind of thing</label>
+      <label><input type="radio" name="by" value="links">number of links</label>
+    </fieldset>
+    <fieldset class="node row" data-wire="sort"><legend>Put first</legend>
+      <label><input type="radio" name="sort" value="links" checked>most links</label>
+      <label><input type="radio" name="sort" value="name">A to Z</label>
+    </fieldset>
+    <fieldset class="node" data-wire="keep"><legend>Keep</legend><div id="kinds"></div>
+    </fieldset>
+    <fieldset class="node" data-wire="min"><legend>Links at least</legend>
+      <label class="range"><input type="range" name="min" min="1" max="6" value="1" aria-label="At least this many links"><output id="min-out">1</output></label>
+    </fieldset>
+    <fieldset class="node" data-wire="q"><legend>Find</legend>
+      <input type="search" name="q" placeholder="Name or description" autocomplete="off" aria-label="Find in names and explanations">
+    </fieldset>
+  </form>
+  <p class="note" id="hint"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M19 23C8 22 4 14 7 4M2 9l5-6 5 5"/></svg><span>Change a setting and every card moves to its new place. Click a card to trace what it stands on.</span></p>
+</div>
+<main id="output" class="node">
+  <div class="bar"><h2>Output</h2><span id="count" role="status"></span>
+    <button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
+  <div id="view">
+    <div id="world"><div id="frames"></div><svg id="edges" aria-hidden="true"></svg><div id="cards"></div></div>
+    <p id="none" hidden>Nothing matches. Try another word or clear the search.</p>
+  </div>
+  <aside id="info" class="node" hidden aria-live="polite">
+    <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
+    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><div id="i-l"></div></div>
+  </aside>
+</main>
+</body>
+</html>
