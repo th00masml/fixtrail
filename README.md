@@ -1,5 +1,7 @@
 # Knowledge map
 
+**Open it: <https://th00masml.github.io/knowledge-map/>**
+
 A canvas that files the same items in several ways and shows what each one stands on. No fixed folders: you change a setting, and every card moves to its new place.
 
 The three sets of data are invented. They show where such a map could be used:
