@@ -1,50 +1,76 @@
-# Knowledge map
+# Knowledge map for developers
 
 **Open it: <https://th00masml.github.io/knowledge-map/>**
 
-See what each thing rests on and what it feeds. Try a sample map, or paste a table of your own.
+Paste a repository, an error or a piece of code. The answer is a map: what was found, what to do about it, and where to go next.
 
-[![A map of a bike-sharing product with one card traced](preview.png)](https://th00masml.github.io/knowledge-map/)
+[![Pasted code with one problem traced to its fix](preview.png)](https://th00masml.github.io/knowledge-map/)
 
-The three sets of data are invented. They show where such a map could be used:
+## What you can paste
 
-| Sample data | What it answers |
+Press **Code help** and paste one of these. The page works out which one it is. No account and no key.
+
+| You paste | You get |
 |---|---|
-| Product team | Which feature rests on which interviews, and which goal it serves |
-| Online shop | Which reports and decisions break when one data source changes |
-| Learning plan | What to learn first to reach a given skill |
+| A repository, such as `github.com/expressjs/express` | A code review, project checks, packages with known security holes, the most wanted requests and similar projects |
+| A pull request link | A review of the added lines, plus its size, tests and description |
+| Code or a diff | The same code review, done in your browser |
+| An error message | People who had the same error, each linked to the answer that helped |
+| A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click |
 
-## Use your own data
+Press **Keep** to add an answer to your own map. Over time it becomes a log of your errors and their fixes.
 
-No code and no account. Press **Use your own data** on the page, then paste cells from a spreadsheet or open a CSV file. One row is one card:
+A link such as `https://th00masml.github.io/knowledge-map/#check/expressjs/express` opens a fresh check of that repository.
 
-| Name | Kind | Area | Stands on | Description |
-|---|---|---|---|---|
-| Support emails | Sources | Service | | Last three months |
-| Delivery times | Sources | Shipping | | From the courier's report |
-| Late parcels cause refunds | Findings | Shipping | Support emails; Delivery times | Two out of three refunds |
+## What the review can and cannot do
 
-Only **Name** is needed. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser and is never uploaded.
+It looks for about twenty well-known mistakes, such as keys in the code, queries glued from text, swallowed errors and missing tests. These are fixed rules, not a person or an AI model. They can be wrong and they miss problems in the logic, so check each finding.
 
-## What it does
+- JavaScript, TypeScript and Python have the most rules. PHP, Java, C# and Go have a few.
+- In a repository it reads the 24 largest code files and says how many there are.
+- Packages are checked when `package-lock.json` or `requirements.txt` gives exact versions.
+- Private repositories cannot be read. Paste their code instead.
+- GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two of each.
 
-- **Traces a card.** Click one to see everything it stands on and everything it feeds.
-- **Groups by area, kind or number of links.** The number of links shows what everything else rests on.
-- **Finds** words in names and descriptions. Enter opens the best match.
-- **Links to one card** of a sample map. Copy the address after clicking it.
-- Works with a keyboard, on a phone, offline after the first visit, and with reduced motion.
+## What leaves your browser
+
+| You use | What is sent |
+|---|---|
+| Pasted code, your own table | Nothing |
+| A repository or pull request | Its name to GitHub, and package names with versions to [OSV](https://osv.dev) |
+| An error | One line of the message to Stack Overflow and GitHub. Paths, addresses, e-mails and long codes are removed first, but look it over if it may hold something private |
+| A search | Your words to GitHub |
+
+## Your own data
+
+Press **Use your own data**, then paste cells from a spreadsheet or open a CSV file. One row is one card:
+
+| Name | Kind | Area | Stands on | Description | Link |
+|---|---|---|---|---|---|
+| Works here, fails in the build | Error | Release | | Tests pass on every laptop | |
+| Different package versions | Cause | Release | Works here, fails in the build | No lock file | |
+| Commit the lock file | Fix | Release | Different package versions | | https://docs.npmjs.com |
+
+Only **Name** is needed. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser.
+
+The four sample maps use invented data: a bug log, a product team, an online shop and a learning plan.
 
 ## Publish your own copy
 
 Put a CSV file in `data/` and add its name to [data/maps.json](data/maps.json). That is the only list. The first map in it opens first. Everything in a published copy is public.
 
-The samples are JSON files, which can also describe each kind and area. [data/shop.json](data/shop.json) shows the shape.
-
 ## How it is built
 
-Plain HTML, CSS and JavaScript, with no dependencies and no build step. [app.js](app.js) works out where each card belongs, tries every number of frames per row and keeps the one with the largest text, then moves the cards there. [table.js](table.js) reads the tables.
+Plain HTML, CSS and JavaScript, with no dependencies, no build step and no server.
+
+- [review.js](review.js) holds the rules and works out what was pasted. A new rule is one entry in a list.
+- [dev.js](dev.js) asks GitHub, Stack Overflow and OSV, and turns the answers into a map.
+- [table.js](table.js) reads and writes tables.
+- [app.js](app.js) lays out the cards, using the number of frames per row that gives the largest text.
 
 ```
 python -m http.server 8000
 node --test
 ```
+
+Answers from Stack Overflow are shown as short excerpts with a link to the author's full answer, under CC BY-SA.
