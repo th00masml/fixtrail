@@ -49,7 +49,7 @@ select{font:inherit;color:inherit;cursor:pointer}
 .main:focus-within{outline:2px solid var(--pink);outline-offset:2px}
 .main:disabled{opacity:.45;cursor:default}
 .go{background:var(--pink);border-color:var(--pink);color:#26101b;font-weight:600}
-#edit{width:100%;margin-top:8px}
+#edit,#help{width:100%;margin-top:8px}
 ::placeholder{color:#8f9189;opacity:1}
 .note{display:flex;gap:12px;width:262px;margin:18px 0 0 22px;color:var(--mute);font-size:12px;line-height:1.45}
 .note svg{flex:none;width:20px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -57,7 +57,7 @@ select{font:inherit;color:inherit;cursor:pointer}
 /* output node */
 #output{margin:20px 20px 20px 34px;display:flex;flex-direction:column;background:none}
 .bar{display:flex;align-items:center;gap:12px;height:34px;flex:none;padding:0 6px 0 14px;border-bottom:1px solid var(--line);background:var(--head);border-radius:7px 7px 0 0}
-.bar h2{font-size:12px;text-transform:uppercase}
+.bar h2{font-size:12px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar span{color:var(--mute);margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar button{height:26px;min-width:28px;border-radius:4px;color:var(--mute)}
 .bar button:hover{color:var(--text);background:#414544}
@@ -98,21 +98,26 @@ select{font:inherit;color:inherit;cursor:pointer}
 #i-l button:hover{color:var(--c)}
 
 /* your own data */
-#own{position:fixed;margin:auto;width:min(860px,calc(100vw - 28px));max-height:calc(100dvh - 28px);color:var(--text);box-shadow:0 10px 40px #0008}
-#own::backdrop{background:#1b1c1ccc}
-#own .bar h2{margin-right:auto}
-#own .body{padding:16px;display:grid;gap:12px}
-#own textarea{width:100%;min-height:120px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:10px;line-height:1.6;tab-size:26}
-#state{color:#4fc0ae}#state.bad{color:#ff9cc4}
+.sheet{position:fixed;margin:auto;width:min(860px,calc(100vw - 28px));max-height:calc(100dvh - 28px);color:var(--text);box-shadow:0 10px 40px #0008}
+.sheet::backdrop{background:#1b1c1ccc}
+.sheet .bar h2{margin-right:auto}
+.sheet .body{padding:16px;display:grid;gap:12px}
+.sheet textarea{width:100%;min-height:120px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:10px;line-height:1.6;tab-size:26}
+.state{color:#4fc0ae;min-height:1.5em}.state.bad{color:#ff9cc4}
 summary{cursor:pointer}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0 0}dt{color:#e6ad3c}dd{margin:0;color:var(--mute)}
 .acts{display:flex;flex-wrap:wrap;gap:10px}
 #file{position:absolute;width:1px;height:1px;opacity:0}
+.tries{gap:4px 14px;color:var(--mute)}.tries button{padding:4px 0;color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.as{display:flex;align-items:center;gap:10px;color:var(--mute);white-space:nowrap}.as select{color:var(--text)}
+#ask .acts{align-items:center}
+#i-o{display:grid;gap:6px;justify-items:start;margin-top:12px}#i-o a{overflow-wrap:anywhere}#i-d{overflow-wrap:anywhere}
+.bar #keep{color:var(--text);border:1px solid var(--line);padding:0 10px}
 .quiet{color:var(--mute)}
 
 @media (max-width:820px){
   .main{min-height:40px}
-  #own textarea,input[type=search],select{font-size:16px}
+  .sheet textarea,input[type=search],select{font-size:16px}
   body{display:flex;flex-direction:column;height:100dvh}
   #wires,#hint,.port{display:none}
   #dock{overflow:visible;padding:14px 0 0}

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Knowledge map</title>
-<meta name="description" content="See what each thing rests on and what it feeds. Try three sample maps or paste a table of your own.">
+<title>Knowledge map for developers</title>
+<meta name="description" content="Check a repository, a pull request or pasted code, find solved cases of an error, and find projects to build on. Every answer is a map you can keep.">
 <meta name="theme-color" content="#2b2d2d">
-<meta property="og:title" content="Knowledge map">
-<meta property="og:description" content="See what each thing rests on and what it feeds. Try three sample maps or paste a table of your own.">
+<meta property="og:title" content="Knowledge map for developers">
+<meta property="og:description" content="Check a repository, a pull request or pasted code, find solved cases of an error, and find projects to build on. Every answer is a map you can keep.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://th00masml.github.io/knowledge-map/">
 <meta property="og:image" content="https://th00masml.github.io/knowledge-map/preview.png">
@@ -27,6 +27,7 @@
   <form id="controls">
     <fieldset class="node" data-wire="data"><legend>Map</legend>
       <select name="data" aria-label="Map"></select>
+      <button type="button" id="help" class="main go">Code help</button>
       <button type="button" id="edit" class="main">Use your own data</button>
     </fieldset>
     <fieldset class="node" data-wire="q"><legend>Find</legend>
@@ -44,6 +45,7 @@
 </div>
 <main id="output" class="node">
   <div class="bar"><h2 id="title">Map</h2><span id="count" role="status"></span>
+    <button type="button" id="keep" hidden>Keep</button>
     <button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
   <div id="view">
     <div id="world"><div id="frames"></div><svg id="edges" aria-hidden="true"></svg><div id="cards"></div></div>
@@ -51,22 +53,40 @@
   </div>
   <aside id="info" class="node" hidden aria-live="polite">
     <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
-    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><div id="i-l"></div></div>
+    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><div id="i-o"></div><div id="i-l"></div></div>
   </aside>
 </main>
-<dialog id="own" class="node" aria-labelledby="own-t">
+<dialog id="ask" class="node sheet" aria-labelledby="ask-t">
+  <form>
+    <div class="bar"><h2 id="ask-t">Code help</h2><button type="button" id="ask-x">Close</button></div>
+    <div class="body">
+      <p>Paste a repository link, a pull request link, an error, or code. Or type what you are looking for.</p>
+      <textarea id="paste" rows="7" spellcheck="false" aria-label="Link, error, code or words" aria-describedby="ask-state"></textarea>
+      <div class="acts tries"><span>Try:</span>
+        <button type="button" data-try="github.com/expressjs/express">a repository</button>
+        <button type="button" data-try="TypeError: Cannot read properties of undefined (reading 'map')">an error</button>
+        <button type="button" data-try="const apiKey = &quot;k3j4h5k3j4h5&quot;&#10;async function load(id) {&#10;  try {&#10;    const rows = await db.query(`select * from users where id = ${id}`)&#10;    list.innerHTML = rows.map(r => r.name).join('')&#10;  } catch (e) {}&#10;}">some code</button>
+        <button type="button" data-try="offline markdown notes">a search</button></div>
+      <p id="ask-state" class="state" role="status"></p>
+      <div class="acts"><button id="go" class="main go">Go</button>
+        <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="repo">a repository</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
+    </div>
+  </form>
+</dialog>
+<dialog id="own" class="node sheet" aria-labelledby="own-t">
   <form method="dialog">
     <div class="bar"><h2 id="own-t">Your own data</h2><button value="cancel" formnovalidate>Close</button></div>
     <div class="body">
       <p>One row is one card. Paste cells from a spreadsheet, open a CSV file, or change this example.</p>
       <textarea id="table" rows="12" spellcheck="false" wrap="off" aria-label="Table with your data" aria-describedby="state"></textarea>
-      <p id="state" role="status"></p>
+      <p id="state" class="state" role="status"></p>
       <details><summary>What goes in each column</summary>
         <dl><dt>Name</dt><dd>What the card says. The only column you need.</dd>
         <dt>Kind</dt><dd>Its type. Kinds run left to right in the order they first appear.</dd>
         <dt>Area</dt><dd>The topic it belongs to.</dd>
         <dt>Stands on</dt><dd>Names of the cards it rests on, with ; between them.</dd>
-        <dt>Description</dt><dd>Shown when you click the card.</dd></dl>
+        <dt>Description</dt><dd>Shown when you click the card.</dd>
+        <dt>Link</dt><dd>A web address to open from the card.</dd></dl>
       </details>
       <div class="acts"><button id="show" value="show" class="main go">Show map</button>
         <label class="main">Open CSV file<input type="file" id="file" accept=".csv,.tsv,.txt"></label>

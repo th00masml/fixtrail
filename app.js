@@ -1,6 +1,8 @@
 // One set of items, three ways to file it. Changing a control only changes where each card belongs;
 // the cards then travel to their new place, so the reader can follow what moved.
-import {STARTER, cells, decode, readTable} from './table.js'
+import {STARTER, decode, readTable, writeTable} from './table.js'
+import {run} from './dev.js'
+import {guess} from './review.js'
 
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -15,7 +17,7 @@ const link = (a, b) => {
 const curve = (x1, y1, x2, y2) => { const k = Math.max(36, Math.abs(x2 - x1) / 2); return `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` }
 
 const form = $('controls'), dataName = () => form.data.value
-const maps = new Map(), OWN = 'mine'
+const maps = new Map(), OWN = 'mine', ANSWER = 'answer'
 let set, N = [], L = []
 
 /* ---- data: data/maps.json lists the files; a visitor's own table stays in this browser ---- */
@@ -36,7 +38,7 @@ function menu(value) {
 
 function load() {
   set = maps.get(dataName())
-  $('about').textContent = set.about; $('title').textContent = set.name
+  $('keep').hidden = dataName() !== ANSWER; $('about').textContent = set.about; $('title').textContent = set.name
   $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name)))
@@ -52,7 +54,8 @@ function load() {
   }
 }
 // Shows a map from the list; every way of changing the map goes through here.
-function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + dataName()); wire() }
+function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + address()); wire() }
+const address = () => dataName() === ANSWER ? set.share || '' : dataName()
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
 let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, frame = 0
@@ -151,10 +154,13 @@ function pick(n) {
   for (const c of N) { c.el.classList.toggle('on', on.has(c)); c.el.classList.toggle('sel', c === sel); c.el.setAttribute('aria-pressed', c === sel) }
   for (const l of L) l.el.setAttribute('class', used.has(l) ? `on k${l.a.tint}` : '')
   $('info').hidden = !sel
-  history.replaceState(null, '', '#' + dataName() + (sel ? '/' + sel.id : ''))
+  history.replaceState(null, '', '#' + address() + (sel && dataName() !== ANSWER ? '/' + sel.id : ''))
   if (!sel) return
   $('info').className = `node k${sel.tint}`
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
+  const card = sel
+  $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).map(([label, url]) => el('a', {href: url, target: '_blank', rel: 'noopener', textContent: label})),
+    ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo, true)})] : [])
   const list = (title, items) => items.length ? [el('h4', {textContent: title}), ...items.map(m => el('button', {type: 'button', className: 'k' + m.tint, textContent: m.name, onclick: () => { if (!m.show) reset(); pick(m) }}))] : []
   $('i-l').replaceChildren(
     ...list('Stands on', L.filter(l => l.b === sel).map(l => l.a)),
@@ -215,6 +221,36 @@ form.addEventListener('submit', e => { e.preventDefault(); const n = form.q.valu
 $('all').onclick = reset
 $('dock').addEventListener('scroll', wire)
 
+/* ---- help for developers: one box, and the page works out what was pasted ---- */
+const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textContent = text; $('ask-state').classList.toggle('bad', bad) }
+const PLAN = {
+  '': ['Go', ''], repo: ['Check repository', 'Reads the public code from GitHub. Package names go to OSV, the public list of security holes.'],
+  code: ['Check code', 'Your code stays in this browser. Nothing is sent.'],
+  error: ['Find solutions', 'Sends only the error message to Stack Overflow and GitHub, without paths and addresses.'],
+  find: ['Find repositories', 'Sends these words to GitHub.'],
+}
+let busy = 0
+const kind = () => paste.value.trim() ? $('as').value || guess(paste.value).kind : ''
+function plan() { busy++; const [verb, note] = PLAN[kind()]; $('go').textContent = kind() === 'repo' && guess(paste.value).pull ? 'Check pull request' : verb; $('go').disabled = !kind(); tell(note) }
+async function answer() {
+  if (!kind()) return
+  const turn = ++busy; $('go').disabled = true; tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
+  try {
+    const made = await run(paste.value, kind())
+    if (turn !== busy) return
+    maps.set(ANSWER, made); $('ask').close(); show(ANSWER); $('go').disabled = false
+  } catch (error) { if (turn === busy) { tell(error.message, true); $('go').disabled = false } }
+}
+function help(text, now) { if (text !== undefined) { paste.value = text; $('as').value = '' } plan(); if (!$('ask').open) $('ask').showModal(); if (now) answer() }
+$('help').onclick = () => help()
+$('ask-x').onclick = () => $('ask').close()
+$('ask').addEventListener('close', () => busy++)
+paste.addEventListener('input', plan); $('as').addEventListener('input', plan)
+paste.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || guess(paste.value).kind === 'repo')) { e.preventDefault(); answer() } })
+$('ask').addEventListener('submit', e => { e.preventDefault(); answer() })
+$('ask').addEventListener('click', e => { if (e.target.dataset.try) { help(e.target.dataset.try); $('go').focus() } })
+$('keep').onclick = () => { edit(writeTable(...maps.has(OWN) ? [maps.get(OWN)] : [], set)); if (!$('show').disabled) say('Added to your table. Press Show map to save it.') }
+
 /* ---- your own data ---- */
 const table = $('table'), say = (text, bad = false) => { $('state').textContent = text; $('state').classList.toggle('bad', bad); $('show').disabled = bad }
 function check() {
@@ -227,8 +263,7 @@ $('edit').onclick = () => edit()
 table.addEventListener('input', check)
 $('file').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = '' }
 $('copy').onclick = async () => {
-  const quote = c => /[\t\n"]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c
-  try { await navigator.clipboard.writeText(cells(table.value).map(r => r.map(quote).join('\t')).join('\n')); $('state').textContent = 'Copied. Paste it into Excel or Google Sheets.' }
+  try { await navigator.clipboard.writeText(writeTable(readTable(table.value))); $('state').textContent = 'Copied. Paste it into Excel or Google Sheets.' }
   catch { table.select(); $('state').textContent = 'Press Ctrl+C to copy the selected table.' }
 }
 $('forget').onclick = () => {
@@ -244,7 +279,8 @@ addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { e.pr
 
 /* ---- start ---- */
 function visit() {
-  const [name, id] = location.hash.slice(1).split('/')
+  const [name, id, project, , pull] = location.hash.slice(1).split('/')
+  if (name === 'check' && project) { if (!set) show(maps.has(OWN) ? OWN : undefined); return help(`github.com/${id}/${project}${pull ? '/pull/' + pull : ''}`, true) }
   if (name !== dataName() || !set) show(maps.has(name) ? name : maps.has(OWN) ? OWN : undefined)
   const n = N.find(n => n.id === id); if (n && n !== sel) { if (!n.show) reset(); pick(n) }
 }
