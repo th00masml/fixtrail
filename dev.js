@@ -117,7 +117,7 @@ async function inspect(repo, limit, missing) {
     places: [{path: lock ? 'package-lock.json' : 'requirements.txt'}], links: packages.bad.slice(0, 8).map(p => [p.package.name, `https://osv.dev/list?q=${encodeURIComponent(p.package.name)}&ecosystem=${p.package.ecosystem}`])})
   findings.sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area))
   for (const f of findings) f.make = ready(f.found, {repo, tree, pkg})
-  return {findings, files, own, truncated, blob, total: base.total, passed: base.total - base.found.length}
+  return {findings, files, own, truncated, blob, total: base.total, passed: base.total - base.found.length, ok: base.ok}
 }
 
 async function checkRepo(at) {
@@ -173,6 +173,40 @@ async function checkUser(user) {
   const stopped = done.find(d => d.reason)
   b.set.about = `${stopped ? `${repos(picked.length - read.length)} could not be read. ${stopped.reason.message} ` : ''}Read ${repos(read.length)}, up to ${FEW} files in each${left.length ? ` (${left.join(', ')})` : ''}. Click one and check it for more. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}${RULES_ONLY}`
   b.set.share = 'check/' + name
+  return b.set
+}
+
+// Several projects side by side. A sign they share is one card, so the cards with fewer links are the differences.
+const DAY = 864e5, SHARE = /^(?:A?GPL|LGPL|MPL|EPL|EUPL|OSL|CC-BY-SA)/
+async function compare(list) {
+  list = [...new Map(list.map(r => [`${r.owner}/${r.name}`.toLowerCase(), r])).values()]
+  if (list.length < 2 || list.length > 3) throw new Error('Paste two or three different repositories, for example expressjs/express fastify/fastify.')
+  const found = await Promise.all(list.map(r => github(`repos/${r.owner}/${r.name}`))), missing = []
+  const read = await Promise.all(found.map(async repo => ({repo, ...await inspect(repo, FEW, missing)})))
+  const b = board(found.map(r => r.name).join(' or '), '', [['Project', 'What you compare'], ['Good sign', 'Speaks for it'], ['Warning', 'Look at it before you decide']], ['Projects', 'Looked after', 'Safe to use', 'Well kept']), count = new Map()
+  const ids = new Map(read.map(r => [r, b.add(0, 'Projects', r.repo.full_name, describe(r.repo), [], repoCard(r.repo))]))
+  const sign = (kind, area, title, text, which, value) => {
+    const fit = read.filter(which); if (!fit.length) return
+    b.add(kind, area, title, text + (value ? '\n\n' + read.map(r => `${r.repo.full_name}: ${value(r)}`).join('\n') : ''), fit.map(r => ids.get(r)))
+    for (const r of fit) { const c = count.get(r) || [0, 0, 0]; c[kind]++; count.set(r, c) }
+  }
+  const age = r => Date.now() - new Date(r.repo.pushed_at), changed = r => r.repo.pushed_at.slice(0, 10), stars = r => r.repo.stargazers_count, most = Math.max(...read.map(stars)), licence = r => r.repo.license?.spdx_id && r.repo.license.spdx_id !== 'NOASSERTION' ? r.repo.license.spdx_id : 'not clear'
+  const has = (name, r) => r.findings.some(f => f.found === name), holesIn = r => has('Packages with known security holes', r), risky = r => r.findings.filter(f => f.area === 'Safety' && f.found !== 'Packages with known security holes')
+  sign(1, 'Looked after', 'Changed in the last three months', 'Somebody is working on it.', r => !r.repo.archived && age(r) < 92 * DAY, changed)
+  sign(2, 'Looked after', 'No changes for over a year', 'It may be finished, or left alone. Look at how recent issues are answered.', r => !r.repo.archived && age(r) > 365 * DAY, changed)
+  sign(2, 'Looked after', 'Archived', 'The owner has closed it. There will be no fixes.', r => r.repo.archived)
+  sign(1, 'Looked after', 'The most stars', 'More people use it, so answers are easier to find. It does not say which is better.', r => stars(r) === most && most > 0, r => stars(r).toLocaleString('en'))
+  sign(1, 'Safe to use', 'Licence with few conditions', 'You can use it in closed projects. Keep the licence text.', r => licence(r) !== 'not clear' && !SHARE.test(licence(r)), licence)
+  sign(2, 'Safe to use', 'Licence that asks you to share', 'If you pass on your changes, you may have to publish them under the same licence. Read it before use in a closed project.', r => SHARE.test(licence(r)), licence)
+  sign(2, 'Safe to use', 'No clear licence', 'Without one you have no permission to use the code. Ask the owner, or read the licence file yourself.', r => licence(r) === 'not clear', licence)
+  sign(2, 'Safe to use', 'Packages with known security holes', 'Direct packages with an exact version, including those used only for development. Check the project for the list.', holesIn)
+  sign(2, 'Safe to use', 'Risky lines in the largest files', `Found by fixed rules in up to ${FEW} files, so look at them before you judge.`, r => risky(r).length, r => risky(r).map(f => f.found).join(', ') || 'none found')
+  for (const [name, good] of [['No tests found', 'Has tests'], ['No automatic checks', 'Runs checks on every change']]) {
+    sign(1, 'Well kept', good, 'Mistakes are more likely to be noticed before a release.', r => r.ok.includes(name)); sign(2, 'Well kept', name, 'Ask how changes are checked.', r => has(name, r))
+  }
+  sign(2, 'Well kept', 'Little or no README', 'Expect to read the code to find out how it works.', r => has('No README', r) || has('The README is very short', r))
+  b.set.about = `${read.map(r => { const [, good, bad] = count.get(r) || [0, 0, 0]; return `${r.repo.name}: ${plural(good, 'good sign')}, ${plural(bad, 'warning')}` }).join('. ')}. The signs do not weigh the same, so click them before you choose. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}`.trim()
+  b.set.share = 'compare/' + found.map(r => r.full_name).join('/')
   return b.set
 }
 
@@ -239,6 +273,7 @@ export const run = (text, kind = guess(text).kind) => {
   if (kind === 'error') return solve(text)
   if (kind === 'find') return find(text)
   const at = guess(text)
+  if (kind === 'compare') return compare(at.repos || [])
   if (kind === 'user') {
     const user = at.user || at.owner || /^[\w-]+$/.exec(text.trim())?.[0]
     if (!user) throw new Error('Type the name of a GitHub account, for example @expressjs.')

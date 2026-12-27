@@ -60,17 +60,18 @@
   <form>
     <div class="bar"><h2 id="ask-t">Code help</h2><button type="button" id="ask-x">Close</button></div>
     <div class="body">
-      <p>Type @ and a GitHub name to check a whole account. Or paste a repository, a pull request, an error or code, or type what you are looking for.</p>
+      <p>Type @ and a GitHub name to check a whole account. Or paste a repository, two or three to compare, a pull request, an error or code, or type what you are looking for.</p>
       <textarea id="paste" rows="7" spellcheck="false" aria-label="Link, error, code or words" aria-describedby="ask-state"></textarea>
       <div class="acts tries"><span>Try:</span>
         <button type="button" data-try="@expressjs">an account</button>
         <button type="button" data-try="github.com/expressjs/express">a repository</button>
+        <button type="button" data-try="expressjs/express fastify/fastify">two to compare</button>
         <button type="button" data-try="TypeError: Cannot read properties of undefined (reading 'map')">an error</button>
         <button type="button" data-try="const apiKey = &quot;k3j4h5k3j4h5&quot;&#10;async function load(id) {&#10;  try {&#10;    const rows = await db.query(`select * from users where id = ${id}`)&#10;    list.innerHTML = rows.map(r => r.name).join('')&#10;  } catch (e) {}&#10;}">some code</button>
         <button type="button" data-try="offline markdown notes">a search</button></div>
       <p id="ask-state" class="state" role="status"></p>
       <div class="acts"><button id="go" class="main go">Go</button>
-        <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
+        <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="compare">repositories to compare</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
     </div>
   </form>
 </dialog>

@@ -116,13 +116,15 @@ export function project({repo, tree, pkg, now = Date.now()}) {
     [repo.stargazers_count >= 100 ? !has(/(^|\/)contributing(\.\w+)?$/i) : undefined, {area: 'Growth', found: 'No guide for contributors', why: 'People who want to help do not know how.', fix: 'Say how to help', how: 'How to run it, how to test it, and what kind of change is welcome.', read: ['GitHub: contributor guide', GH + 'communities/setting-up-your-project-for-healthy-contributions/setting-guidelines-for-repository-contributors']}],
     [repo.archived ? undefined : now - new Date(repo.pushed_at) > 365 * 864e5, {found: 'No changes for over a year', why: `The last change was on ${String(repo.pushed_at).slice(0, 10)}.`, fix: 'Say whether it is still looked after', how: 'Write one line in the README, or archive the repository if it is finished.', read: ['GitHub: about READMEs', settings + 'about-readmes']}],
   ].filter(([bad]) => bad !== undefined)
-  return {total: checks.length, found: checks.filter(([bad]) => bad).map(([bad, c]) => ({area: 'Project', ...c, places: bad === true ? [] : bad}))}
+  return {total: checks.length, ok: checks.filter(([bad]) => bad === false).map(([, c]) => c.found), found: checks.filter(([bad]) => bad).map(([bad, c]) => ({area: 'Project', ...c, places: bad === true ? [] : bad}))}
 }
 
 // Works out what was pasted: an account, a repository, a change, an error, code, or words to search for.
+const repoAt = text => /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w-]+)\/([\w.-]+)(?:\/pull\/(\d+))?\S*$/i.exec(text) || /^([\w-]+)\/([\w.-]+)$/.exec(text)
 export function guess(text) {
   text = text.trim()
-  const at = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w-]+)\/([\w.-]+)(?:\/pull\/(\d+))?\S*$/i.exec(text) || /^([\w-]+)\/([\w.-]+)$/.exec(text)
+  const at = repoAt(text), several = text.split(/\s*,\s*|\s+(?:vs\.?\s+|and\s+|or\s+)?/i).map(repoAt)
+  if (several.length > 1 && several.every(r => r && !r[3])) return {kind: 'compare', repos: several.map(r => ({owner: r[1], name: r[2].replace(/\.git$/, '')}))}
   if (at) return {kind: 'repo', owner: at[1], name: at[2].replace(/\.git$/, ''), pull: at[3]}
   const user = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|@)([\w-]+)\/?(?:\?\S*)?$/i.exec(text)
   if (user) return {kind: 'user', user: user[1]}

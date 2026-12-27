@@ -11,7 +11,7 @@ const hits = (path, bad, good) => { assert.equal(names(bad, path).length, 1, bad
 
 test('works out what was pasted', () => {
   const kinds = {
-    'https://github.com/expressjs/express': 'repo', 'expressjs/express': 'repo', '@expressjs': 'user', 'https://github.com/expressjs/': 'user', 'https://github.com/a?tab=repositories': 'user', '@babel/core': 'find', 'github.com/a/b.git': 'repo', 'https://github.com/a/b/tree/main/src?x=1': 'repo',
+    'https://github.com/expressjs/express': 'repo', 'expressjs/express': 'repo', '@expressjs': 'user', 'https://github.com/expressjs/': 'user', 'https://github.com/a?tab=repositories': 'user', '@babel/core': 'find', 'a/b c/d': 'compare', 'https://github.com/a/b vs c/d': 'compare', 'a/b,c/d, e/f': 'compare', 'a/b and more words': 'find', 'github.com/a/b.git': 'repo', 'https://github.com/a/b/tree/main/src?x=1': 'repo',
     "TypeError: Cannot read properties of undefined (reading 'map')": 'error', 'connect ECONNREFUSED 127.0.0.1:5432': 'error', 'npm ERR! code ERESOLVE': 'error',
     'Traceback (most recent call last):\n  File "a.py", line 3, in <module>\n    x = 1\nKeyError: 1': 'error',
     'const a = 1;\nif (a == 2) { throw new Error("no") }': 'code', 'def f(x=[]):\n    return x': 'code', '@@ -1 +1 @@\n-a\n+b': 'code',
@@ -105,6 +105,22 @@ test('an account becomes one map with shared problems', async () => {
     globalThis.fetch = async url => url.includes('ann/two/git') ? new Response('{}', late) : all(url)
     assert.match((await run('@ann')).about, /^1 repository could not be read\. GitHub limits .*Try again in about 1[01] minutes\. Read 1 repository/)
     globalThis.fetch = async () => new Response('[]'); await assert.rejects(run('@ann'), /no public repositories/)
+  } finally { globalThis.fetch = real }
+})
+test('projects side by side share the cards they have in common', async () => {
+  const real = globalThis.fetch, now = new Date().toISOString()
+  const facts = {one: {pushed_at: now, stargazers_count: 5, license: {spdx_id: 'MIT'}}, two: {pushed_at: '2020-01-01T00:00:00Z', stargazers_count: 2, license: {spdx_id: 'GPL-3.0'}}}
+  globalThis.fetch = async url => {
+    const name = /ann\/(\w+)/.exec(url)[1], body = url.includes('/trees/') ? {tree: ['a.js', 'a.test.js', ...name === 'one' ? ['.github/workflows/t.yml'] : []].map(path => ({path, type: 'blob', size: 9}))} : {name, full_name: 'ann/' + name, html_url: 'https://github.com/ann/' + name, default_branch: 'main', ...facts[name]}
+    return new Response(url.includes('raw.') ? 'go()' : JSON.stringify(body))
+  }
+  try {
+    const set = await run('ann/one vs ann/two'), from = name => set.items.find(i => i.name === name)?.from.map(id => set.items.find(i => i.id === id).name)
+    assert.deepEqual(from('Has tests'), ['ann/one', 'ann/two'])
+    assert.deepEqual([from('Runs checks on every change'), from('Changed in the last three months'), from('Licence with few conditions')], [['ann/one'], ['ann/one'], ['ann/one']])
+    assert.deepEqual([from('No automatic checks'), from('No changes for over a year'), from('Licence that asks you to share')], [['ann/two'], ['ann/two'], ['ann/two']])
+    assert.equal(set.share, 'compare/ann/one/ann/two')
+    await assert.rejects(async () => run('ann/one ann/one'), /two or three different/)
   } finally { globalThis.fetch = real }
 })
 test('the page script has no syntax errors', () => {

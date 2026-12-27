@@ -228,6 +228,7 @@ const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textCon
 const PLAN = {
   '': ['Go', ''], repo: ['Check repository', 'Reads the public code from GitHub. Package names go to OSV, the public list of security holes.'],
   user: ['Check account', 'Reads the public repositories of this account from GitHub. Package names go to OSV, the public list of security holes.'],
+  compare: ['Compare', 'Reads the public code of each from GitHub. Package names go to OSV, the public list of security holes.'],
   code: ['Check code', 'Your code stays in this browser. Nothing is sent.'],
   error: ['Find solutions', 'Sends only the error message to Stack Overflow and GitHub, without paths and addresses.'],
   find: ['Find repositories', 'Sends these words to GitHub.'],
@@ -249,7 +250,7 @@ $('help').onclick = () => help()
 $('ask-x').onclick = () => $('ask').close()
 $('ask').addEventListener('close', () => busy++)
 paste.addEventListener('input', plan); $('as').addEventListener('input', plan)
-paste.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || ['repo', 'user'].includes(guess(paste.value).kind))) { e.preventDefault(); answer() } })
+paste.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || ['repo', 'user', 'compare'].includes(guess(paste.value).kind))) { e.preventDefault(); answer() } })
 $('ask').addEventListener('submit', e => { e.preventDefault(); answer() })
 $('ask').addEventListener('click', e => { if (e.target.dataset.try) { help(e.target.dataset.try); $('go').focus() } })
 // The text is also shown, so it can be checked, and copied by hand where the browser does not allow it.
@@ -296,7 +297,8 @@ addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { e.pr
 /* ---- start ---- */
 function visit() {
   const [name, id, project, , pull] = location.hash.slice(1).split('/')
-  if (name === 'check' && id) { if (!set) show(maps.has(OWN) ? OWN : undefined); return help(`github.com/${id}${project ? '/' + project : ''}${pull ? '/pull/' + pull : ''}`, true) }
+  const pairs = location.hash.match(/^#compare\/(.+)/)?.[1].match(/[^/]+\/[^/]+/g)
+  if (name === 'check' && id || pairs) { if (!set) show(maps.has(OWN) ? OWN : undefined); return help(pairs ? pairs.join(' ') : `github.com/${id}${project ? '/' + project : ''}${pull ? '/pull/' + pull : ''}`, true) }
   if (name !== dataName() || !set) show(maps.has(name) ? name : maps.has(OWN) ? OWN : undefined)
   const n = N.find(n => n.id === id); if (n && n !== sel) { if (!n.show) reset(); pick(n) }
 }
