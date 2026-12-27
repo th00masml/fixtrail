@@ -87,3 +87,7 @@ node --test
 ```
 
 Answers from Stack Overflow are shown as short excerpts with a link to the author's full answer, under CC BY-SA.
+
+## Licence
+
+[MIT](LICENSE). Use, change and share the code, and keep the licence text with it.
