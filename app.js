@@ -1,5 +1,7 @@
 // One set of items, three ways to file it. Changing a control only changes where each card belongs;
 // the cards then travel to their new place, so the reader can follow what moved.
+import {STARTER, cells, decode, readTable} from './table.js'
+
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 const svg = () => document.createElementNS('http://www.w3.org/2000/svg', 'path')
@@ -12,30 +14,45 @@ const link = (a, b) => {
 }
 const curve = (x1, y1, x2, y2) => { const k = Math.max(36, Math.abs(x2 - x1) / 2); return `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` }
 
-const EXAMPLES = ['product', 'shop', 'course']
-const form = $('controls'), dataName = () => form.example.value
+const form = $('controls'), dataName = () => form.data.value
+const maps = new Map(), OWN = 'mine'
 let set, N = [], L = []
 
-/* ---- data: any file in data/ with the same shape works ---- */
-async function load(name) {
-  const answer = await fetch(`data/${name}.json`)
-  if (!answer.ok) throw new Error(`data/${name}.json: ${answer.status}`)
-  set = await answer.json()
-  $('about').textContent = set.about
+/* ---- data: data/maps.json lists the files; a visitor's own table stays in this browser ---- */
+async function get(file) {
+  const answer = await fetch('data/' + file)
+  if (!answer.ok) throw new Error(`data/${file}: ${answer.status}`)
+  if (file.endsWith('.json')) return answer.json()
+  try { return {name: file.replace(/\.\w+$/, '').replace(/[-_]/g, ' '), about: '', ...readTable(decode(await answer.arrayBuffer()))} }
+  catch (error) { throw new Error(`data/${file}: ${error.message}`) }
+}
+const own = text => { const made = readTable(text); return {name: 'Your map', about: 'Your own data. It stays in this browser.', ...made} }
+const saved = () => { try { return localStorage.getItem('knowledge-map') } catch { return null } }
+function menu(value) {
+  form.data.replaceChildren(...[...maps].map(([id, m]) => el('option', {value: id, textContent: m.name})))
+  if (maps.has(value)) form.data.value = value
+  $('edit').textContent = maps.has(OWN) ? 'Edit your data' : 'Use your own data'
+}
+
+function load() {
+  set = maps.get(dataName())
+  $('about').textContent = set.about; $('title').textContent = set.name
   $('edges').replaceChildren(); $('cards').replaceChildren()
-  const last = set.kinds.length - 1
-  $('kinds').replaceChildren(...set.kinds.slice(0, last).map((k, i) => el('label', {className: 'k' + i}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name.toLowerCase())))
-  N = set.items.map(item => ({...item, end: item.kind === last, u: 0, x: 0, y: 0, w: item.kind === last ? 196 : 162, h: item.kind === last ? 52 : 44}))
+  const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
+  $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name)))
+  N = set.items.map(item => { const end = item.kind === last && last > 0; return {...item, end, tint: tint(item.kind), u: 0, x: 0, y: 0, w: end ? 196 : 162, h: end ? 52 : 44} })
   const at = new Map(N.map(n => [n.id, n]))
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
   for (const l of L) { l.a.u++; l.b.u++; l.el = $('edges').appendChild(svg()) }
   for (const n of N) {
-    n.find = `${n.name} ${n.text} ${set.kinds[n.kind].name}`.toLowerCase()
-    n.el = $('cards').appendChild(el('button', {type: 'button', className: `card k${n.kind}${n.end ? ' end' : ''}`}, el('span', {textContent: n.name}), el('small', {textContent: n.u})))
+    n.find = `${n.name} ${n.text} ${set.kinds[n.kind].name} ${set.areas[n.area].name}`.toLowerCase()
+    n.el = $('cards').appendChild(el('button', {type: 'button', title: n.name, className: `card k${n.tint}${n.end ? ' end' : ''}`}, el('span', {textContent: n.name}), el('small', {textContent: n.u})))
     n.el.setAttribute('aria-label', `${n.name}, ${set.kinds[n.kind].name}, ${n.u} links`)
     n.el.onclick = () => { if (!moved) pick(n) }
   }
 }
+// Shows a map from the list; every way of changing the map goes through here.
+function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + dataName()); wire() }
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
 let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, frame = 0
@@ -44,9 +61,9 @@ let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, fr
 const FILE = {
   area: () => set.areas.map((a, i) => ({...a, has: n => n.area === i})),
   kind: () => set.kinds.map((k, i) => ({...k, has: n => n.kind === i})),
-  links: () => [['1 link', 'Specific to one job', 1, 1], ['2 links', 'Starting to connect', 2, 2], ['3 links', 'Hard to do without', 3, 3], ['4 links or more', 'What everything rests on', 4, 1e9]]
+  links: () => [['No links', 'Not connected yet', 0, 0], ['1 link', 'Specific to one job', 1, 1], ['2 links', 'Starting to connect', 2, 2], ['3 links', 'Hard to do without', 3, 3], ['4 links or more', 'What everything rests on', 4, 1e9]]
     .map(([name, about, lo, hi]) => ({name, about, has: n => !n.end && n.u >= lo && n.u <= hi}))
-    .concat({...set.kinds.at(-1), has: n => n.end}),
+    .concat(set.kinds.length > 1 ? {...set.kinds.at(-1), has: n => n.end} : []),
 }
 
 function columns(items, by) {
@@ -61,10 +78,9 @@ function columns(items, by) {
 
 function file(animate = true) {
   const s = Object.fromEntries(new FormData(form)), keep = new FormData(form).getAll('keep'), words = s.q.toLowerCase().split(/\s+/).filter(Boolean)
-  $('min-out').textContent = s.min
-  for (const n of N) n.show = (n.end || keep.includes(String(n.kind)) && (words.length || n.u >= s.min)) && words.every(w => n.find.includes(w))
+  for (const n of N) n.show = keep.includes(String(n.kind)) && words.every(w => n.find.includes(w))
   if (sel && !sel.show) pick(null)
-  const order = s.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.u - a.u || a.name.localeCompare(b.name)
+  const order = (a, b) => b.u - a.u || a.name.localeCompare(b.name)
   const groups = FILE[s.by]().map(g => {
     const items = N.filter(n => n.show && g.has(n)).sort((a, b) => (s.by === 'area' && a.kind - b.kind) || order(a, b))
     const cols = columns(items, s.by); let x = 20, h = 0
@@ -95,7 +111,7 @@ function file(animate = true) {
     f.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`; return f
   }))
   const shown = N.filter(n => n.show)
-  $('count').textContent = `${shown.length} of ${N.length} items`
+  $('count').textContent = shown.length === N.length ? `${N.length} cards` : `${shown.length} of ${N.length} cards`
   $('none').hidden = shown.length > 0
   for (const n of N) n.el.hidden = !n.show
   for (const l of L) l.el.style.display = l.a.show && l.b.show ? '' : 'none'
@@ -133,13 +149,13 @@ function pick(n) {
   const {on, used} = sel ? trace(sel) : {on: new Set(), used: new Set()}
   $('world').classList.toggle('pick', !!sel)
   for (const c of N) { c.el.classList.toggle('on', on.has(c)); c.el.classList.toggle('sel', c === sel); c.el.setAttribute('aria-pressed', c === sel) }
-  for (const l of L) l.el.setAttribute('class', used.has(l) ? `on k${l.a.kind}` : '')
+  for (const l of L) l.el.setAttribute('class', used.has(l) ? `on k${l.a.tint}` : '')
   $('info').hidden = !sel
   history.replaceState(null, '', '#' + dataName() + (sel ? '/' + sel.id : ''))
   if (!sel) return
-  $('info').className = `node k${sel.kind}`
+  $('info').className = `node k${sel.tint}`
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
-  const list = (title, items) => items.length ? [el('h4', {textContent: title}), ...items.map(m => el('button', {type: 'button', className: 'k' + m.kind, textContent: m.name, onclick: () => { if (!m.show) reset(); pick(m) }}))] : []
+  const list = (title, items) => items.length ? [el('h4', {textContent: title}), ...items.map(m => el('button', {type: 'button', className: 'k' + m.tint, textContent: m.name, onclick: () => { if (!m.show) reset(); pick(m) }}))] : []
   $('i-l').replaceChildren(
     ...list('Stands on', L.filter(l => l.b === sel).map(l => l.a)),
     ...list('Feeds into', L.filter(l => l.a === sel).map(l => l.b)))
@@ -149,7 +165,7 @@ function pick(n) {
   const shift = (from, length, room) => Math.max(Math.min(0, room - 20 - from - length), 20 - from) * (from < 20 || from + length > room - 20)
   cam.x += shift(x, sel.w * cam.k, w); cam.y += shift(y, sel.h * cam.k, h); draw()
 }
-function reset() { form.q.value = ''; form.min.value = 1; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; file() }
+function reset() { form.q.value = ''; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; file() }
 
 /* ---- camera ---- */
 function draw() {
@@ -190,18 +206,57 @@ const wires = [...form.querySelectorAll('[data-wire]')].map((node, i) => {
 function wire() {
   for (const w of wires) { const a = w.node.getBoundingClientRect(), b = w.port.getBoundingClientRect(); w.el.setAttribute('d', curve(a.right + 6, a.top + a.height / 2, b.left, b.top + 5)) }
 }
-form.addEventListener('input', async e => {
+form.addEventListener('input', e => {
   const w = wires.find(w => w.node.contains(e.target)); w.el.classList.add('hit'); clearTimeout(w.t); w.t = setTimeout(() => w.el.classList.remove('hit'), 900)
-  if (e.target.name !== 'example') return file()
-  pick(null); await load(dataName()); reset(); history.replaceState(null, '', '#' + dataName())
+  if (e.target.name === 'data') show(dataName()); else file()
 })
-form.addEventListener('submit', e => e.preventDefault())
+// Enter in the search box opens the best match.
+form.addEventListener('submit', e => { e.preventDefault(); const n = form.q.value.trim() && N.filter(n => n.show).sort((a, b) => b.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) - a.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) || b.u - a.u)[0]; if (n && n !== sel) pick(n) })
+$('all').onclick = reset
 $('dock').addEventListener('scroll', wire)
 
-const [name, id] = location.hash.slice(1).split('/')
-if (EXAMPLES.includes(name)) form.example.value = name
-await load(dataName())
-new ResizeObserver(() => { file(false); wire() }).observe(view)
-file(false); wire()
-const linked = N.find(n => n.id === id); if (linked) pick(linked)
+/* ---- your own data ---- */
+const table = $('table'), say = (text, bad = false) => { $('state').textContent = text; $('state').classList.toggle('bad', bad); $('show').disabled = bad }
+function check() {
+  try { const m = readTable(table.value), links = m.items.reduce((sum, i) => sum + i.from.length, 0); say(`Ready: ${m.items.length} cards, ${links} links.`) }
+  catch (error) { say(error.message, true) }
+}
+function edit(text = saved() || STARTER) { table.value = text; $('forget').hidden = !maps.has(OWN); check(); if (!$('own').open) $('own').showModal() }
+const open = async file => edit(decode(await file.arrayBuffer()))
+$('edit').onclick = () => edit()
+table.addEventListener('input', check)
+$('file').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = '' }
+$('copy').onclick = async () => {
+  const quote = c => /[\t\n"]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c
+  try { await navigator.clipboard.writeText(cells(table.value).map(r => r.map(quote).join('\t')).join('\n')); $('state').textContent = 'Copied. Paste it into Excel or Google Sheets.' }
+  catch { table.select(); $('state').textContent = 'Press Ctrl+C to copy the selected table.' }
+}
+$('forget').onclick = () => {
+  if (!confirm('Delete your map from this browser? This cannot be undone.')) return
+  localStorage.removeItem('knowledge-map'); maps.delete(OWN); $('own').close(); show()
+}
+$('own').addEventListener('close', () => { if ($('own').returnValue !== 'show') return
+  $('own').returnValue = ''; maps.set(OWN, own(table.value)); show(OWN)
+  try { localStorage.setItem('knowledge-map', table.value) } catch { $('about').textContent = 'Your own data. This browser could not save it, so keep a copy.' }
+})
+addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() })
+addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); open(f) } })
+
+/* ---- start ---- */
+function visit() {
+  const [name, id] = location.hash.slice(1).split('/')
+  if (name !== dataName() || !set) show(maps.has(name) ? name : maps.has(OWN) ? OWN : undefined)
+  const n = N.find(n => n.id === id); if (n && n !== sel) { if (!n.show) reset(); pick(n) }
+}
+try {
+  const files = await (await fetch('data/maps.json')).json()
+  const sets = await Promise.all(files.map(get))
+  files.forEach((f, i) => maps.set(f.replace(/\.\w+$/, ''), sets[i]))
+  try { if (saved()) maps.set(OWN, own(saved())) } catch { /* an unreadable saved table stays in the editor */ }
+  menu(); visit(); file(false)
+  new ResizeObserver(() => { file(false); wire() }).observe(view)
+  addEventListener('hashchange', visit)
+} catch (error) {
+  $('none').firstElementChild.textContent = `The data could not be loaded. ${error.message}`; $('all').hidden = true; $('none').hidden = false
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')

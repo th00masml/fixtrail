@@ -1,10 +1,13 @@
 // Newest version when online, last saved copy when offline.
 const CACHE = 'knowledge-map'
-const FILES = ['./', 'style.css', 'app.js', 'data/product.json', 'data/shop.json', 'data/course.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+const FILES = ['./', 'style.css', 'app.js', 'table.js', 'data/maps.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 
 self.addEventListener('install', e => {
   self.skipWaiting()
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)))
+  e.waitUntil(caches.open(CACHE).then(async c => {
+    await c.addAll(FILES)
+    await c.addAll((await (await c.match('data/maps.json')).json()).map(f => 'data/' + f))
+  }))
 })
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', e => {
