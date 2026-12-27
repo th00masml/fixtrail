@@ -27,7 +27,6 @@
   <form id="controls">
     <fieldset class="node" data-wire="data"><legend>Map</legend>
       <select name="data" aria-label="Map"></select>
-      <button type="button" id="help" class="main go">Code help</button>
       <button type="button" id="edit" class="main">Use your own data</button>
     </fieldset>
     <fieldset class="node" data-wire="q"><legend>Find</legend>
@@ -43,6 +42,22 @@
   </form>
   <p class="note" id="hint"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M19 23C8 22 4 14 7 4M2 9l5-6 5 5"/></svg><span>Click a card to see what it stands on and what it feeds.</span></p>
 </div>
+<form id="ask" aria-busy="false">
+  <label for="paste">Check a repository, an account, an error or code</label>
+  <div class="line">
+    <textarea id="paste" rows="1" spellcheck="false" autocomplete="off" placeholder="github.com/owner/project, @account, an error, code, or what you look for" aria-describedby="ask-state"></textarea>
+    <button id="go" class="main go">Check</button>
+  </div>
+  <div class="tries"><span>Try:</span>
+    <button type="button" data-try="@expressjs">an account</button>
+    <button type="button" data-try="github.com/expressjs/express">a repository</button>
+    <button type="button" data-try="expressjs/express fastify/fastify">two to compare</button>
+    <button type="button" data-try="TypeError: Cannot read properties of undefined (reading 'map')">an error</button>
+    <button type="button" data-try="const apiKey = &quot;k3j4h5k3j4h5&quot;&#10;async function load(id) {&#10;  try {&#10;    const rows = await db.query(`select * from users where id = ${id}`)&#10;    list.innerHTML = rows.map(r => r.name).join('')&#10;  } catch (e) {}&#10;}">some code</button>
+    <button type="button" data-try="offline markdown notes">a search</button>
+    <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="compare">repositories to compare</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
+  <p id="ask-state" class="state" role="status"></p>
+</form>
 <main id="output" class="node">
   <div class="bar"><h2 id="title">Map</h2><span id="count" role="status"></span>
     <button type="button" id="more" hidden>Next steps</button>
@@ -56,25 +71,6 @@
     <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><div id="i-o"></div><div id="i-l"></div></div>
   </aside>
 </main>
-<dialog id="ask" class="node sheet" aria-labelledby="ask-t">
-  <form>
-    <div class="bar"><h2 id="ask-t">Code help</h2><button type="button" id="ask-x">Close</button></div>
-    <div class="body">
-      <p>Type @ and a GitHub name to check a whole account. Or paste a repository, two or three to compare, a pull request, an error or code, or type what you are looking for.</p>
-      <textarea id="paste" rows="7" spellcheck="false" aria-label="Link, error, code or words" aria-describedby="ask-state"></textarea>
-      <div class="acts tries"><span>Try:</span>
-        <button type="button" data-try="@expressjs">an account</button>
-        <button type="button" data-try="github.com/expressjs/express">a repository</button>
-        <button type="button" data-try="expressjs/express fastify/fastify">two to compare</button>
-        <button type="button" data-try="TypeError: Cannot read properties of undefined (reading 'map')">an error</button>
-        <button type="button" data-try="const apiKey = &quot;k3j4h5k3j4h5&quot;&#10;async function load(id) {&#10;  try {&#10;    const rows = await db.query(`select * from users where id = ${id}`)&#10;    list.innerHTML = rows.map(r => r.name).join('')&#10;  } catch (e) {}&#10;}">some code</button>
-        <button type="button" data-try="offline markdown notes">a search</button></div>
-      <p id="ask-state" class="state" role="status"></p>
-      <div class="acts"><button id="go" class="main go">Go</button>
-        <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="compare">repositories to compare</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
-    </div>
-  </form>
-</dialog>
 <dialog id="next" class="node sheet" aria-labelledby="next-t">
   <form method="dialog">
     <div class="bar"><h2 id="next-t">Next steps</h2><button>Close</button></div>

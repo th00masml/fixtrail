@@ -8,7 +8,7 @@ Paste a repository, an error or a piece of code. The answer is a map: what was f
 
 ## What you can paste
 
-Press **Code help** and paste one of these. The page works out which one it is. No account and no key.
+Paste one of these into the box at the top, or click an example below it. The page works out which one it is. No account and no key.
 
 | You paste | You get |
 |---|---|

@@ -161,7 +161,7 @@ function pick(n) {
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
   const card = sel
   $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).map(([label, url]) => el('a', {href: url, target: '_blank', rel: 'noopener', textContent: label})),
-    ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo, true)})] : [],
+    ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo)})] : [],
     ...card.findings ? [el('button', {type: 'button', className: 'main', textContent: 'Copy prompt for AI', onclick: () => { steps(); copy(prompt(set.name, card.findings)) }})] : [])
   const list = (title, items) => items.length ? [el('h4', {textContent: title}), ...items.map(m => el('button', {type: 'button', className: 'k' + m.tint, textContent: m.name, onclick: () => { if (!m.show) reset(); pick(m) }}))] : []
   $('i-l').replaceChildren(
@@ -226,7 +226,7 @@ $('dock').addEventListener('scroll', wire)
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
 const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textContent = text; $('ask-state').classList.toggle('bad', bad) }
 const PLAN = {
-  '': ['Go', ''], repo: ['Check repository', 'Reads the public code from GitHub. Package names go to OSV, the public list of security holes.'],
+  '': ['Check', ''], repo: ['Check repository', 'Reads the public code from GitHub. Package names go to OSV, the public list of security holes.'],
   user: ['Check account', 'Reads the public repositories of this account from GitHub. Package names go to OSV, the public list of security holes.'],
   compare: ['Compare', 'Reads the public code of each from GitHub. Package names go to OSV, the public list of security holes.'],
   code: ['Check code', 'Your code stays in this browser. Nothing is sent.'],
@@ -235,7 +235,12 @@ const PLAN = {
 }
 let busy = 0
 const kind = () => paste.value.trim() ? $('as').value || guess(paste.value).kind : ''
-function plan() { busy++; const [verb, note] = PLAN[kind()]; $('go').textContent = kind() === 'repo' && guess(paste.value).pull ? 'Check pull request' : verb; $('go').disabled = !kind(); tell(note) }
+function plan() {
+  busy++; $('ask').setAttribute('aria-busy', false)
+  const [verb, note] = PLAN[kind()]; $('go').textContent = kind() === 'repo' && guess(paste.value).pull ? 'Check pull request' : verb; $('go').disabled = !kind(); tell(note)
+  // The box grows with what is pasted.
+  paste.style.height = ''; if (paste.value) paste.style.height = Math.min(210, paste.scrollHeight + 2) + 'px'
+}
 // The names of the problems found stay in this browser. A check that missed some files is not compared, because they would look solved.
 function remember(made) {
   if (!made.whole) return
@@ -246,21 +251,21 @@ function remember(made) {
 }
 async function answer() {
   if (!kind()) return
-  const turn = ++busy; $('go').disabled = true; tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
+  const turn = ++busy, done = (...said) => { tell(...said); $('go').disabled = false; $('ask').setAttribute('aria-busy', false) }
+  $('go').disabled = true; $('ask').setAttribute('aria-busy', true); tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
   try {
     const made = await run(paste.value, kind())
     if (turn !== busy) return
-    remember(made); maps.set(ANSWER, made); $('ask').close(); show(ANSWER); $('go').disabled = false
-  } catch (error) { if (turn === busy) { tell(error.message, true); $('go').disabled = false } }
+    remember(made); maps.set(ANSWER, made); done(''); show(ANSWER)
+  } catch (error) { if (turn === busy) done(error.message, true) }
 }
-function help(text, now) { if (text !== undefined) { paste.value = text; $('as').value = '' } plan(); if (!$('ask').open) $('ask').showModal(); if (now) answer() }
-$('help').onclick = () => help()
-$('ask-x').onclick = () => $('ask').close()
-$('ask').addEventListener('close', () => busy++)
+function help(text) { paste.value = text; $('as').value = ''; plan(); answer() }
 paste.addEventListener('input', plan); $('as').addEventListener('input', plan)
-paste.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || ['repo', 'user', 'compare'].includes(guess(paste.value).kind))) { e.preventDefault(); answer() } })
+// Enter starts the check. In text of several lines it adds a line, and Ctrl+Enter starts.
+paste.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && (e.ctrlKey || e.metaKey || !paste.value.trim().includes('\n'))) { e.preventDefault(); answer() } })
 $('ask').addEventListener('submit', e => { e.preventDefault(); answer() })
-$('ask').addEventListener('click', e => { if (e.target.dataset.try) { help(e.target.dataset.try); $('go').focus() } })
+$('ask').addEventListener('click', e => { if (e.target.dataset.try) help(e.target.dataset.try) })
+plan()
 // The text is also shown, so it can be checked, and copied by hand where the browser does not allow it.
 async function copy(text) {
   $('copied').value = text; $('copied').hidden = false
@@ -306,7 +311,7 @@ addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { e.pr
 function visit() {
   const [name, id, project, , pull] = location.hash.slice(1).split('/')
   const pairs = location.hash.match(/^#compare\/(.+)/)?.[1].match(/[^/]+\/[^/]+/g)
-  if (name === 'check' && id || pairs) { if (!set) show(maps.has(OWN) ? OWN : undefined); return help(pairs ? pairs.join(' ') : `github.com/${id}${project ? '/' + project : ''}${pull ? '/pull/' + pull : ''}`, true) }
+  if (name === 'check' && id || pairs) { if (!set) show(maps.has(OWN) ? OWN : undefined); return help(pairs ? pairs.join(' ') : `github.com/${id}${project ? '/' + project : ''}${pull ? '/pull/' + pull : ''}`) }
   if (name !== dataName() || !set) show(maps.has(name) ? name : maps.has(OWN) ? OWN : undefined)
   const n = N.find(n => n.id === id); if (n && n !== sel) { if (!n.show) reset(); pick(n) }
 }
