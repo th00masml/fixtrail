@@ -28,6 +28,8 @@
     <fieldset class="node" data-wire="data"><legend><button type="button">Map</button></legend>
       <div class="row"><select name="data" aria-label="Map"></select>
       <button type="button" id="edit" class="main" title="Use your own data">Add yours</button></div>
+      <p id="kept" role="status"></p>
+      <div class="takes"><button type="button" id="history" class="main">History</button><button type="button" id="again" class="main">Check again</button></div>
     </fieldset>
     <fieldset class="node" data-wire="done" id="todo"><legend><button type="button">To do</button></legend>
       <p id="progress" role="status"></p><progress id="bar" aria-labelledby="progress"></progress>
@@ -91,6 +93,21 @@
       <div class="step"><button type="button" id="keep" class="main">Keep in my map</button><p>Adds these cards to your own data in this browser.</p></div>
       <p id="next-state" class="state" role="status"></p>
       <textarea id="copied" rows="8" readonly hidden spellcheck="false" aria-label="Copied text"></textarea>
+    </div>
+  </form>
+</dialog>
+<dialog id="past" class="node sheet" aria-labelledby="past-t">
+  <form method="dialog">
+    <div class="bar"><h2 id="past-t">History</h2><button>Close</button></div>
+    <div class="body">
+      <p id="past-about"></p>
+      <ol id="log"></ol>
+      <p id="past-state" class="state" role="status"></p>
+      <div class="acts"><button type="button" id="save-copy" class="main go">Save a copy</button>
+        <label class="main">Load a copy<input type="file" id="load-copy" accept=".json"></label>
+        <button type="button" id="drop-map" class="main">Delete this map</button>
+        <button type="button" id="drop-all" class="main">Delete everything</button></div>
+      <p class="quiet">A copy is one file with all maps, ticks and history. Load it in another browser or on another computer to go on there.</p>
     </div>
   </form>
 </dialog>

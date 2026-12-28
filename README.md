@@ -22,13 +22,24 @@ Paste one of these into the box at the top, or click an example below it. The pa
 
 ## The panel on the left
 
-- **Map.** Switch between maps, or pick a repository or account you checked before to check it again.
-- **To do.** The steps in the map, with the most urgent on top. Tick what is done and the bar moves. Click a step to see its card. Ticks stay in your browser, except for pasted code, errors and searches, where they last until you close the page.
+- **Map.** Switch between maps or open a saved check, which works offline too. **Check again** asks for a fresh one. **History** lists what changed.
+- **To do.** The steps in the map, with the most urgent on top. Tick what is done and the bar moves. Click a step to see its card. Each tick is saved at once.
 - **Filter.** Find a word (press `/` to jump there), or show one kind, area, urgency or effort. **Hide what is done** takes away finished steps together with the problems they solve.
 - **Arrange.** Group and sort, as described below.
 - **Take with you.** Copy the to-do list as text for a GitHub issue, copy the link, or download the map as a CSV file.
 
 Click a heading to fold that part. The page remembers it.
+
+## What is saved
+
+Checks, ticks, the chosen grouping and your own table are saved in a database in your browser (IndexedDB). There is no account and nothing to set up. Of pasted code only the findings are saved, not the code. For an error or a search the words you looked for are saved too.
+
+- **History** shows the last 200 changes. Each check and each saved version of your table has a **Go back to this** button.
+- **Save a copy** puts everything in one file, and **Load a copy** adds it in another browser. If a map is in both places, the one changed later stays.
+- The last 50 checks are kept. Older ones make room for new ones.
+- You can delete one map with its history, or everything.
+
+The database belongs to one browser on one device. It does not sync by itself, and clearing the browser's site data deletes it, so save a copy of what matters.
 
 ## Sort and group
 
@@ -77,7 +88,7 @@ It looks for about twenty well-known mistakes, such as keys in the code, queries
 | An error | One line of the message to Stack Overflow and GitHub. Paths, addresses, e-mails and long codes are removed first, but look it over if it may hold something private |
 | A search | Your words to GitHub, and up to three of them to dev.to |
 
-The names of the problems found in the last 50 checks, and the steps ticked in the last 50 maps, are kept in your browser. A badge loads its picture from shields.io.
+What is saved stays in your browser. A badge loads its picture from shields.io.
 
 ## Your own data
 
@@ -105,6 +116,7 @@ Plain HTML, CSS and JavaScript, with no dependencies, no build step and no serve
 - [dev.js](dev.js) asks GitHub, Stack Overflow, OSV and dev.to, and turns the answers into a map.
 - [library.js](library.js) holds the solutions, articles and tools for each finding, the manuals for errors, and the rules for extension ideas.
 - [panel.js](panel.js) makes the to-do list, works out what is finished and writes the list as text.
+- [db.js](db.js) saves maps and their history, and makes and reads copies.
 - [sort.js](sort.js) puts cards in order and in groups.
 - [actions.js](actions.js) makes the files, the prompt, the badge and the comparison with the last check.
 - [table.js](table.js) reads and writes tables.

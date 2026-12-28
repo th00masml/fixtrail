@@ -5,6 +5,7 @@ import {run} from './dev.js'
 import {guess} from './review.js'
 import {groups, shown, sorter} from './sort.js'
 import {checklist, finished, todo} from './panel.js'
+import {connect, mark as fingerprint, slim, sound} from './db.js'
 import {badge, prompt, since} from './actions.js'
 
 const $ = id => document.getElementById(id)
@@ -20,7 +21,8 @@ const link = (a, b) => {
 const curve = (x1, y1, x2, y2) => { const k = Math.max(36, Math.abs(x2 - x1) / 2); return `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` }
 
 const form = $('controls'), dataName = () => form.data.value
-const maps = new Map(), OWN = 'mine', ANSWER = 'answer', AGAIN = 'again:'
+const maps = new Map(), OWN = 'mine'
+const db = await connect()
 let set, N = [], L = [], T = [], done = new Set(), current
 
 /* ---- data: data/maps.json lists the files; a visitor's own table stays in this browser ---- */
@@ -32,12 +34,13 @@ async function get(file) {
   catch (error) { throw new Error(`data/${file}: ${error.message}`) }
 }
 const own = text => { const made = readTable(text); return {name: 'Your map', about: 'Your own data. It stays in this browser.', ...made} }
-const saved = () => { try { return localStorage.getItem('knowledge-map') } catch { return null } }
-const past = () => { try { return JSON.parse(localStorage.getItem('knowledge-map-checks')) || {} } catch { return {} } }
+const saved = () => db.maps.get(OWN)?.text
+const time = when => new Date(when).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})
 function menu(value) {
-  const before = Object.keys(past()).reverse().filter(share => share !== maps.get(ANSWER)?.share).slice(0, 8)
-  form.data.replaceChildren(...[...maps].map(([id, m]) => el('option', {value: id, textContent: m.name})),
-    ...before.length ? [el('optgroup', {label: 'Check again'}, ...before.map(share => el('option', {value: AGAIN + share, textContent: share.replace(/^check\//, '')})))] : [])
+  // Saved checks come after the samples, the latest first.
+  const all = [...maps], checks = all.filter(([, m]) => m.answer).sort((a, b) => (db.maps.get(b[0])?.when || 0) - (db.maps.get(a[0])?.when || 0))
+  form.data.replaceChildren(...all.filter(([, m]) => !m.answer).map(([id, m]) => el('option', {value: id, textContent: m.name})),
+    ...checks.length ? [el('optgroup', {label: 'Saved checks'}, ...checks.map(([id, m]) => el('option', {value: id, textContent: `${m.name}, ${time(db.maps.get(id)?.when || Date.now())}`})))] : [])
   if (maps.has(value)) form.data.value = value
   $('edit').textContent = maps.has(OWN) ? 'Edit yours' : 'Add yours'
 }
@@ -53,8 +56,8 @@ function choices() {
 }
 function load() {
   current = dataName(); set = maps.get(current)
-  $('more').hidden = dataName() !== ANSWER; $('about').textContent = set.about; $('title').textContent = set.name
-  choices(); $('edges').replaceChildren(); $('cards').replaceChildren()
+  $('more').hidden = !set.answer; $('about').textContent = set.about; $('title').textContent = set.name
+  choices(); arrange(db.maps.get(current)?.view); kept(); $('again').hidden = !set.share; $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name, el('small', {textContent: set.items.filter(n => n.kind === i).length}))))
   N = set.items.map(item => { const end = item.kind === last && last > 0; return {...item, end, tint: tint(item.kind), u: 0, x: 0, y: 0, w: end ? 196 : 162, h: end ? 52 : 44} })
@@ -69,10 +72,20 @@ function load() {
   }
   list()
 }
-// Ticks are kept in this browser by the address of the map. A map without an address, such as pasted code, keeps them only until the page is closed.
-const TICKS = 'knowledge-map-done', ticks = () => { try { return JSON.parse(localStorage.getItem(TICKS)) || {} } catch { return {} } }
+// The groups and the order chosen for this map last time.
+function arrange(view) {
+  if (!view) return
+  for (const name of ['by', 'sort']) if ([...form[name].options].some(o => o.value === view[name])) form[name].value = view[name]
+  form.flip.checked = !!view.flip
+}
+function kept(failed) {
+  const r = db.maps.get(current); $('kept').classList.toggle('bad', !!failed || !db.ok)
+  $('kept').textContent = failed ? 'This change could not be saved. Free some space, or save a copy from History.' : !db.ok ? 'This browser allows no database. Changes last until you close the page.' : r ? `Saved ${time(r.when)}` : 'Your changes are saved as you make them.'
+}
+// Every change goes through here. An entry with "what" is also written to the history.
+const save = (id, fn, entry) => db.change(id, r => { r.name = maps.get(id)?.name || r.name || id; fn(r) }, entry).then(() => kept(), () => kept(true))
 function list() {
-  T = todo(set); done = set.done ||= new Set(address() ? ticks()[address()] : [])
+  T = todo(set); done = set.done ||= new Set(db.maps.get(current)?.done)
   $('todo').hidden = $('hide').hidden = $('take-list').hidden = !T.length; form.hide.checked = false
   $('take-link').hidden = !address() || dataName() === OWN
   const urgent = s => (set.facts || []).filter(f => f.order && s.facts?.[f.name]).map(f => s.facts[f.name]).join(', ')
@@ -87,12 +100,11 @@ function tick() {
 }
 function mark(box) {
   done[box.checked ? 'add' : 'delete'](box.value); tick()
-  if (!address()) return
-  try { const {[address()]: old, ...rest} = ticks(); localStorage.setItem(TICKS, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-49), ...done.size ? [[address(), [...done]]] : []]))) } catch { /* the tick stays until the page is closed */ }
+  save(current, r => { const d = new Set(r.done); d[box.checked ? 'add' : 'delete'](box.value); r.done = [...d] }, {what: `${box.checked ? 'Done' : 'Not done'}: ${box.value}`})
 }
 // Shows a map from the list; every way of changing the map goes through here.
 function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + address()); wire() }
-const address = () => dataName() === ANSWER ? set.share || '' : dataName()
+const address = () => set.answer ? set.share || '' : dataName()
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
 let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, frame = 0
@@ -193,7 +205,7 @@ function pick(n) {
   for (const c of N) { c.el.classList.toggle('on', on.has(c)); c.el.classList.toggle('sel', c === sel); c.el.setAttribute('aria-pressed', c === sel) }
   for (const l of L) l.el.setAttribute('class', used.has(l) ? `on k${l.a.tint}` : '')
   $('info').hidden = !sel
-  history.replaceState(null, '', '#' + address() + (sel && dataName() !== ANSWER ? '/' + sel.id : ''))
+  history.replaceState(null, '', '#' + address() + (sel && !set.answer ? '/' + sel.id : ''))
   if (!sel) return
   $('info').className = `node k${sel.tint}`
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
@@ -259,8 +271,8 @@ function wire() {
 }
 form.addEventListener('input', e => {
   const w = wires.find(w => w.node.contains(e.target)); w.el.classList.add('hit'); clearTimeout(w.t); w.t = setTimeout(() => w.el.classList.remove('hit'), 900)
-  if (e.target.name === 'data') { const v = dataName(); if (v.startsWith(AGAIN)) { form.data.value = current; location.hash = v.slice(AGAIN.length) } else show(v) }
-  else { if (e.target.name === 'done') mark(e.target); if (e.target.name !== 'done' || form.hide.checked) file() }
+  if (e.target.name === 'data') show(dataName())
+  else { if (e.target.name === 'done') mark(e.target); if (['by', 'sort', 'flip'].includes(e.target.name)) save(current, r => { r.view = {by: form.by.value, sort: form.sort.value, flip: form.flip.checked} }); if (e.target.name !== 'done' || form.hide.checked) file() }
 })
 // Enter in the search box opens the best match.
 form.addEventListener('submit', e => { e.preventDefault(); const n = form.q.value.trim() && N.filter(n => n.show).sort((a, b) => b.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) - a.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) || b.u - a.u)[0]; if (n && n !== sel) pick(n) })
@@ -296,22 +308,22 @@ function plan() {
   // The box grows with what is pasted.
   paste.style.height = ''; if (paste.value) paste.style.height = Math.min(210, paste.scrollHeight + 2) + 'px'
 }
-// The names of the problems found stay in this browser. A check that missed some files is not compared, because they would look solved.
-function remember(made) {
-  if (!made.whole) return
-  try {
-    const past = JSON.parse(localStorage.getItem('knowledge-map-checks') || '{}'), {[made.share]: old, ...rest} = past
-    localStorage.setItem('knowledge-map-checks', JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-49), [made.share, since(made, old)]])))
-  } catch { /* without storage every check is a first one */ }
+// A check is saved whole, so it opens again without asking anyone. One that missed some files is not compared, because they would look solved.
+function remember(made, id) {
+  const old = db.maps.get(id)
+  if (made.whole) made.check = since(made, old?.check)
+  made.answer = true; made.done = new Set(old?.done); maps.set(id, made)
+  const set = slim(made); save(id, r => { r.set = set; if (made.check) r.check = made.check }, {what: `Checked: ${made.items.length} cards`, set})
 }
 async function answer() {
   if (!kind()) return
-  const turn = ++busy, done = (...said) => { tell(...said); $('go').disabled = false; $('ask').setAttribute('aria-busy', false) }
+  const asked = {kind: kind(), text: paste.value.trim()}, turn = ++busy, done = (...said) => { tell(...said); $('go').disabled = false; $('ask').setAttribute('aria-busy', false) }
   $('go').disabled = true; $('ask').setAttribute('aria-busy', true); tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
   try {
     const made = await run(paste.value, kind())
     if (turn !== busy) return
-    remember(made); maps.set(ANSWER, made); done(''); show(ANSWER)
+    const id = made.share || `${asked.kind}/${fingerprint(asked.text)}`
+    remember(made, id); done(''); show(id)
   } catch (error) { if (turn === busy) done(error.message, true) }
 }
 function help(text) { paste.value = text; $('as').value = ''; plan(); answer() }
@@ -336,9 +348,12 @@ async function take(button, text) {
 const here = () => address() && dataName() !== OWN ? location.origin + location.pathname + '#' + address() : ''
 $('take-list').onclick = e => take(e.target, checklist(set, T, done, here()))
 $('take-link').onclick = e => take(e.target, here())
+function download(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], {type}))
+  el('a', {href: url, download: name}).click(); setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
 $('take-csv').onclick = () => {
-  const url = URL.createObjectURL(new Blob([writeCsv(set)], {type: 'text/csv'}))
-  el('a', {href: url, download: set.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.csv'}).click(); setTimeout(() => URL.revokeObjectURL(url), 5000)
+  download(writeCsv(set), set.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.csv', 'text/csv')
 }
 function steps() {
   $('step-badge').hidden = !set.score; $('step-prompt').hidden = !set.findings?.length
@@ -366,20 +381,78 @@ $('copy').onclick = async () => {
 }
 $('forget').onclick = () => {
   if (!confirm('Delete your map from this browser? This cannot be undone.')) return
-  localStorage.removeItem('knowledge-map'); maps.delete(OWN); $('own').close(); show()
+  forget(OWN); $('own').close()
 }
 $('own').addEventListener('close', () => { if ($('own').returnValue !== 'show') return
-  $('own').returnValue = ''; maps.set(OWN, own(table.value)); show(OWN)
-  try { localStorage.setItem('knowledge-map', table.value) } catch { $('about').textContent = 'Your own data. This browser could not save it, so keep a copy.' }
+  $('own').returnValue = ''; const text = table.value; maps.set(OWN, own(text)); show(OWN)
+  save(OWN, r => { r.text = text }, {what: `Saved your table: ${set.items.length} cards`, text})
+  // Asks the browser not to clear the database when the disk is nearly full.
+  navigator.storage?.persist?.().catch(() => {})
 })
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() })
 addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); open(f) } })
 
+/* ---- history: what changed, going back, and a copy to take to another browser ---- */
+const told = (text, bad = false) => { $('past-state').textContent = text; $('past-state').classList.toggle('bad', bad) }
+const usable = r => r.set ? sound(r.set) : !!r.text
+// Brings the maps on the page in line with the database.
+function refresh() {
+  for (const [id, m] of maps) if (m.answer || id === OWN) if (!db.maps.has(id)) maps.delete(id)
+  for (const [id, r] of db.maps) { try { if (r.set && sound(r.set)) maps.set(id, {...r.set, answer: true}); else if (id === OWN && r.text) maps.set(id, own(r.text)) } catch { /* an unreadable table stays in the editor */ } }
+  for (const [id, m] of maps) m.done = new Set(db.maps.get(id)?.done)
+}
+async function log() {
+  const lines = await db.history()
+  $('past-about').textContent = lines.length ? 'The last 200 changes, newest first. They are kept in this browser and sent nowhere.' : 'Nothing has changed yet. Ticks, checks and your own table will be listed here.'
+  $('log').replaceChildren(...lines.map(e => el('li', {}, el('div', {}, e.what, el('small', {textContent: `${e.name}, ${time(e.when)}`})),
+    ...usable(e) ? [el('button', {type: 'button', className: 'main', textContent: 'Go back to this', onclick: () => back(e)})] : [])))
+  $('drop-map').hidden = !db.maps.has(current); $('drop-all').hidden = $('save-copy').hidden = !db.maps.size
+}
+async function back(e) {
+  try { await db.change(e.map, r => { r.name = e.name; if (e.set) r.set = e.set; else r.text = e.text }, {what: `Went back to ${time(e.when)}`, ...e.set ? {set: e.set} : {text: e.text}}) } catch { return told('This could not be saved. Free some space and try again.', true) }
+  refresh(); $('past').close(); show(e.map)
+}
+async function forget(id) {
+  try { await db.drop(id) } catch { return told('This could not be deleted. Reload the page and try again.', true) }
+  refresh(); show(maps.has(current) ? current : undefined); if ($('past').open) log()
+}
+$('history').onclick = async () => { told(''); await log(); $('past').showModal() }
+$('again').onclick = () => again(set.share)
+$('drop-map').onclick = () => { if (confirm(`Delete the saved changes of "${set.name}" and their history? This cannot be undone.`)) forget(current) }
+$('drop-all').onclick = () => { if (confirm('Delete all saved checks, ticks, your own table and the history from this browser? This cannot be undone.')) forget() }
+$('save-copy').onclick = async () => { download(await db.backup(), `knowledge-map-${new Date().toISOString().slice(0, 10)}.json`, 'application/json'); told('Saved to your downloads. It may hold your own data, so keep it where you keep such files.') }
+$('load-copy').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return
+  try { const n = await db.restore(await f.text()); refresh(); show(maps.has(current) ? current : undefined); await log(); told(n ? `Loaded ${n} ${n === 1 ? 'map' : 'maps'}.` : 'Everything in this copy is already here.') } catch (error) { told(error.message, true) }
+}
+// Another tab changed something: take over its ticks without moving the map.
+db.onchange = () => {
+  const here = db.maps.get(current); if (set.answer && !here || current === OWN && !here) { refresh(); return show() }
+  const before = set; refresh(); maps.set(current, before); before.done = new Set(here?.done); done = before.done; menu(current)
+  for (const box of $('steps').querySelectorAll('input')) box.checked = done.has(box.value)
+  tick(); kept(); if (form.hide.checked) file()
+}
+
 /* ---- start ---- */
+// What to ask to repeat a check, from its address.
+function again(share) {
+  const [, id, project, , pull] = share.split('/'), pairs = share.match(/^compare\/(.+)/)?.[1].match(/[^/]+\/[^/]+/g)
+  help(pairs ? pairs.join(' ') : `github.com/${id}${project ? '/' + project : ''}${pull ? '/pull/' + pull : ''}`)
+}
+// The first version kept the table and the names of problems in localStorage. Move them once.
+async function move() {
+  try {
+    const table = localStorage.getItem('knowledge-map'), checks = JSON.parse(localStorage.getItem('knowledge-map-checks') || '{}')
+    if (!db.ok || !table && !Object.keys(checks).length) return
+    if (table && !db.maps.has(OWN)) await db.change(OWN, r => { r.name = 'Your map'; r.text = table }, {what: 'Moved your table to the database', text: table})
+    for (const [share, check] of Object.entries(checks)) if (!db.maps.has(share)) await db.change(share, r => { r.name = share.replace(/^check\//, ''); r.check = check })
+    localStorage.removeItem('knowledge-map'); localStorage.removeItem('knowledge-map-checks')
+  } catch { /* the old data stays where it was */ }
+}
 function visit() {
-  const [name, id, project, , pull] = location.hash.slice(1).split('/')
-  const pairs = location.hash.match(/^#compare\/(.+)/)?.[1].match(/[^/]+\/[^/]+/g)
-  if (name === 'check' && id || pairs) { if (!set) show(maps.has(OWN) ? OWN : undefined); return help(pairs ? pairs.join(' ') : `github.com/${id}${project ? '/' + project : ''}${pull ? '/pull/' + pull : ''}`) }
+  const share = location.hash.slice(1), [name, id] = share.split('/')
+  // A saved check is on screen at once while a fresh one is made.
+  if (name === 'check' && id || /^compare\/[^/]+\/[^/]+/.test(share)) { if (!set || maps.has(share)) show(maps.has(share) ? share : maps.has(OWN) ? OWN : undefined); return again(share) }
   if (name !== dataName() || !set) show(maps.has(name) ? name : maps.has(OWN) ? OWN : undefined)
   const n = N.find(n => n.id === id); if (n && n !== sel) { if (!n.show) reset(); pick(n) }
 }
@@ -387,7 +460,7 @@ try {
   const files = await (await fetch('data/maps.json')).json()
   const sets = await Promise.all(files.map(get))
   files.forEach((f, i) => maps.set(f.replace(/\.\w+$/, ''), sets[i]))
-  try { if (saved()) maps.set(OWN, own(saved())) } catch { /* an unreadable saved table stays in the editor */ }
+  await move(); refresh()
   menu(); visit(); file(false)
   new ResizeObserver(() => { file(false); wire() }).observe(view)
   addEventListener('hashchange', visit)
