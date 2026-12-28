@@ -20,6 +20,16 @@ Paste one of these into the box at the top, or click an example below it. The pa
 | An error message | What the official manual says, people who had the same error, the answers that helped, and ready searches in five places |
 | A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click. Articles on the topic come with them |
 
+## The panel on the left
+
+- **Map.** Switch between maps, or pick a repository or account you checked before to check it again.
+- **To do.** The steps in the map, with the most urgent on top. Tick what is done and the bar moves. Click a step to see its card. Ticks stay in your browser, except for pasted code, errors and searches, where they last until you close the page.
+- **Filter.** Find a word (press `/` to jump there), or show one kind, area, urgency or effort. **Hide what is done** takes away finished steps together with the problems they solve.
+- **Arrange.** Group and sort, as described below.
+- **Take with you.** Copy the to-do list as text for a GitHub issue, copy the link, or download the map as a CSV file.
+
+Click a heading to fold that part. The page remembers it.
+
 ## Sort and group
 
 Under **Arrange**, group the cards by area, kind or number of links, and sort them by links, name or the order added. Each map adds its own ways:
@@ -67,11 +77,11 @@ It looks for about twenty well-known mistakes, such as keys in the code, queries
 | An error | One line of the message to Stack Overflow and GitHub. Paths, addresses, e-mails and long codes are removed first, but look it over if it may hold something private |
 | A search | Your words to GitHub, and up to three of them to dev.to |
 
-The names of the problems found in the last 50 checks are kept in your browser, so the next check can be compared. A badge loads its picture from shields.io.
+The names of the problems found in the last 50 checks, and the steps ticked in the last 50 maps, are kept in your browser. A badge loads its picture from shields.io.
 
 ## Your own data
 
-Press **Use your own data**, then paste cells from a spreadsheet or open a CSV file. One row is one card:
+Press **Add yours** under **Map**, then paste cells from a spreadsheet or open a CSV file. One row is one card:
 
 | Name | Kind | Area | Stands on | Description | Link |
 |---|---|---|---|---|---|
@@ -79,7 +89,7 @@ Press **Use your own data**, then paste cells from a spreadsheet or open a CSV f
 | Different package versions | Cause | Release | Works here, fails in the build | No lock file | |
 | Commit the lock file | Fix | Release | Different package versions | | https://docs.npmjs.com |
 
-Only **Name** is needed. Any other column with a heading becomes something to sort by. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser.
+Only **Name** is needed. A kind called Task, Step, Fix or To do makes a list to tick off. Any other column with a heading becomes something to sort by. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser.
 
 The four sample maps use invented data: a bug log, a product team, an online shop and a learning plan.
 
@@ -94,6 +104,7 @@ Plain HTML, CSS and JavaScript, with no dependencies, no build step and no serve
 - [review.js](review.js) holds the rules and works out what was pasted. A new rule is one entry in a list.
 - [dev.js](dev.js) asks GitHub, Stack Overflow, OSV and dev.to, and turns the answers into a map.
 - [library.js](library.js) holds the solutions, articles and tools for each finding, the manuals for errors, and the rules for extension ideas.
+- [panel.js](panel.js) makes the to-do list, works out what is finished and writes the list as text.
 - [sort.js](sort.js) puts cards in order and in groups.
 - [actions.js](actions.js) makes the files, the prompt, the badge and the comparison with the last check.
 - [table.js](table.js) reads and writes tables.

@@ -1,9 +1,10 @@
 // One set of items, three ways to file it. Changing a control only changes where each card belongs;
 // the cards then travel to their new place, so the reader can follow what moved.
-import {STARTER, decode, readTable, writeTable} from './table.js'
+import {STARTER, decode, readTable, writeCsv, writeTable} from './table.js'
 import {run} from './dev.js'
 import {guess} from './review.js'
 import {groups, shown, sorter} from './sort.js'
+import {checklist, finished, todo} from './panel.js'
 import {badge, prompt, since} from './actions.js'
 
 const $ = id => document.getElementById(id)
@@ -19,8 +20,8 @@ const link = (a, b) => {
 const curve = (x1, y1, x2, y2) => { const k = Math.max(36, Math.abs(x2 - x1) / 2); return `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` }
 
 const form = $('controls'), dataName = () => form.data.value
-const maps = new Map(), OWN = 'mine', ANSWER = 'answer'
-let set, N = [], L = []
+const maps = new Map(), OWN = 'mine', ANSWER = 'answer', AGAIN = 'again:'
+let set, N = [], L = [], T = [], done = new Set(), current
 
 /* ---- data: data/maps.json lists the files; a visitor's own table stays in this browser ---- */
 async function get(file) {
@@ -32,23 +33,30 @@ async function get(file) {
 }
 const own = text => { const made = readTable(text); return {name: 'Your map', about: 'Your own data. It stays in this browser.', ...made} }
 const saved = () => { try { return localStorage.getItem('knowledge-map') } catch { return null } }
+const past = () => { try { return JSON.parse(localStorage.getItem('knowledge-map-checks')) || {} } catch { return {} } }
 function menu(value) {
-  form.data.replaceChildren(...[...maps].map(([id, m]) => el('option', {value: id, textContent: m.name})))
+  const before = Object.keys(past()).reverse().filter(share => share !== maps.get(ANSWER)?.share).slice(0, 8)
+  form.data.replaceChildren(...[...maps].map(([id, m]) => el('option', {value: id, textContent: m.name})),
+    ...before.length ? [el('optgroup', {label: 'Check again'}, ...before.map(share => el('option', {value: AGAIN + share, textContent: share.replace(/^check\//, '')})))] : [])
   if (maps.has(value)) form.data.value = value
-  $('edit').textContent = maps.has(OWN) ? 'Edit your data' : 'Use your own data'
+  $('edit').textContent = maps.has(OWN) ? 'Edit yours' : 'Add yours'
 }
 
 function choices() {
   const facts = set.facts || [], fill = (select, list) => { const was = select.value; select.replaceChildren(...list.map(([value, textContent]) => el('option', {value, textContent}))); if (list.some(([v]) => v === was)) select.value = was }
   fill(form.by, [['area', 'area'], ['kind', 'kind'], ['links', 'number of links'], ...facts.filter(f => f.group).map(f => ['fact:' + f.name, f.name.toLowerCase()])])
+  // One list for the area and for each fact with few values, with the number of cards beside each value.
+  const only = [['Area', set.areas.map((a, i) => [String(i), a.name, set.items.filter(n => n.area === i).length])], ...facts.filter(f => f.group).map(f => [f.name, (f.order || [...new Set(set.items.map(i => i.facts?.[f.name]).filter(Boolean))].sort()).map(v => [v, v, set.items.filter(i => i.facts?.[f.name] === v).length])])]
+  $('only').replaceChildren(...only.map(([name, values]) => [name, values.filter(v => v[2])]).filter(([, values]) => values.length > 1).map(([name, values]) =>
+    el('label', {className: 'pair'}, name, el('select', {name: 'only:' + name}, el('option', {value: '', textContent: 'any'}), ...values.map(([value, text, n]) => el('option', {value, textContent: `${text} (${n})`}))))))
   fill(form.sort, [['links', 'most linked'], ['name', 'name'], ['listed', 'order added'], ...facts.map(f => ['fact:' + f.name, f.name.toLowerCase()])])
 }
 function load() {
-  set = maps.get(dataName())
+  current = dataName(); set = maps.get(current)
   $('more').hidden = dataName() !== ANSWER; $('about').textContent = set.about; $('title').textContent = set.name
   choices(); $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
-  $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name)))
+  $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name, el('small', {textContent: set.items.filter(n => n.kind === i).length}))))
   N = set.items.map(item => { const end = item.kind === last && last > 0; return {...item, end, tint: tint(item.kind), u: 0, x: 0, y: 0, w: end ? 196 : 162, h: end ? 52 : 44} })
   const at = new Map(N.map(n => [n.id, n]))
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
@@ -59,6 +67,28 @@ function load() {
     n.el.setAttribute('aria-label', `${n.name}, ${set.kinds[n.kind].name}, ${n.u} links`)
     n.el.onclick = () => { if (!moved) pick(n) }
   }
+  list()
+}
+// Ticks are kept in this browser by the address of the map. A map without an address, such as pasted code, keeps them only until the page is closed.
+const TICKS = 'knowledge-map-done', ticks = () => { try { return JSON.parse(localStorage.getItem(TICKS)) || {} } catch { return {} } }
+function list() {
+  T = todo(set); done = set.done ||= new Set(address() ? ticks()[address()] : [])
+  $('todo').hidden = $('hide').hidden = $('take-list').hidden = !T.length; form.hide.checked = false
+  $('take-link').hidden = !address() || dataName() === OWN
+  const urgent = s => (set.facts || []).filter(f => f.order && s.facts?.[f.name]).map(f => s.facts[f.name]).join(', ')
+  $('steps').replaceChildren(...T.map(s => el('div', {className: 'todo'}, el('input', {type: 'checkbox', name: 'done', value: s.name, checked: done.has(s.name), ariaLabel: 'Done: ' + s.name}),
+    el('button', {type: 'button', onclick: () => { const n = N.find(n => n.id === s.id); if (!n.show) reset(); if (n !== sel) pick(n) }}, s.name, el('small', {textContent: urgent(s)})))))
+  $('steps').scrollTop = 0; tick()
+}
+function tick() {
+  const n = T.filter(s => done.has(s.name)).length
+  $('progress').textContent = n === T.length ? 'All done' : `${n} of ${T.length} done`; $('bar').max = T.length || 1; $('bar').value = n
+  for (const n of N) n.el.classList.toggle('done', T.some(s => s.id === n.id) && done.has(n.name))
+}
+function mark(box) {
+  done[box.checked ? 'add' : 'delete'](box.value); tick()
+  if (!address()) return
+  try { const {[address()]: old, ...rest} = ticks(); localStorage.setItem(TICKS, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-49), ...done.size ? [[address(), [...done]]] : []]))) } catch { /* the tick stays until the page is closed */ }
 }
 // Shows a map from the list; every way of changing the map goes through here.
 function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + address()); wire() }
@@ -88,7 +118,9 @@ function columns(items, by) {
 
 function file(animate = true) {
   const s = Object.fromEntries(new FormData(form)), keep = new FormData(form).getAll('keep'), words = s.q.toLowerCase().split(/\s+/).filter(Boolean)
-  for (const n of N) n.show = keep.includes(String(n.kind)) && words.every(w => n.find.includes(w))
+  const only = Object.entries(s).filter(([name, v]) => name.startsWith('only:') && v).map(([name, v]) => name === 'only:Area' ? n => String(n.area) === v : n => n.facts?.[name.slice(5)] === v), gone = s.hide ? finished(set, T, done) : new Set()
+  for (const n of N) n.show = keep.includes(String(n.kind)) && words.every(w => n.find.includes(w)) && only.every(ok => ok(n)) && !gone.has(n.id)
+  $('clear').hidden = !words.length && !only.length && !s.hide && keep.length === set.kinds.length
   if (sel && !sel.show) pick(null)
   const order = sorter(s.sort.replace(/^fact:/, ''), set.facts, !!s.flip), lanes = s.by === 'area' || s.by.startsWith('fact:'), filed = lanes && s.by !== 'area' ? groups(set.facts.find(f => 'fact:' + f.name === s.by), N) : FILE[s.by]()
   const frames = filed.map(g => {
@@ -184,7 +216,7 @@ function pick(n) {
   const shift = (from, length, room) => Math.max(Math.min(0, room - 20 - from - length), 20 - from) * (from < 20 || from + length > room - 20)
   cam.x += shift(x, sel.w * cam.k, w); cam.y += shift(y, sel.h * cam.k, h); draw()
 }
-function reset() { form.q.value = ''; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; file() }
+function reset() { form.q.value = ''; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; for (const c of $('only').querySelectorAll('select')) c.value = ''; form.hide.checked = false; file() }
 
 /* ---- camera ---- */
 function draw() {
@@ -223,15 +255,27 @@ const wires = [...form.querySelectorAll('[data-wire]')].map((node, i) => {
   return {node, port, el: $('wires').appendChild(svg())}
 })
 function wire() {
-  for (const w of wires) { const a = w.node.getBoundingClientRect(), b = w.port.getBoundingClientRect(); w.el.setAttribute('d', curve(a.right + 6, a.top + a.height / 2, b.left, b.top + 5)) }
+  for (const w of wires) { if (w.node.hidden) { w.el.removeAttribute('d'); continue } const a = w.node.getBoundingClientRect(), b = w.port.getBoundingClientRect(); w.el.setAttribute('d', curve(a.right + 6, a.top + a.height / 2, b.left, b.top + 5)) }
 }
 form.addEventListener('input', e => {
   const w = wires.find(w => w.node.contains(e.target)); w.el.classList.add('hit'); clearTimeout(w.t); w.t = setTimeout(() => w.el.classList.remove('hit'), 900)
-  if (e.target.name === 'data') show(dataName()); else file()
+  if (e.target.name === 'data') { const v = dataName(); if (v.startsWith(AGAIN)) { form.data.value = current; location.hash = v.slice(AGAIN.length) } else show(v) }
+  else { if (e.target.name === 'done') mark(e.target); if (e.target.name !== 'done' || form.hide.checked) file() }
 })
 // Enter in the search box opens the best match.
 form.addEventListener('submit', e => { e.preventDefault(); const n = form.q.value.trim() && N.filter(n => n.show).sort((a, b) => b.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) - a.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) || b.u - a.u)[0]; if (n && n !== sel) pick(n) })
-$('all').onclick = reset
+$('all').onclick = reset; $('clear').onclick = () => { reset(); form.q.focus() }
+// Every part of the panel folds. On a phone they start folded and one is open at a time, so the map keeps its room.
+const parts = [...form.querySelectorAll('fieldset')], FOLD = 'knowledge-map-folded'
+function fold(part, shut) { part.classList.toggle('shut', shut); part.querySelector('legend button').setAttribute('aria-expanded', !shut) }
+function folds() { let shut = innerHeight < 1000 ? ['take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, phone.matches || shut.includes(p.dataset.wire)); wire() }
+for (const p of parts) p.querySelector('legend button').onclick = () => {
+  const shut = !p.classList.contains('shut'); if (phone.matches && !shut) for (const o of parts) fold(o, true)
+  fold(p, shut); wire(); if (phone.matches) return p.scrollIntoView({block: 'nearest', inline: 'nearest'})
+  try { localStorage.setItem(FOLD, JSON.stringify(parts.filter(p => p.classList.contains('shut')).map(p => p.dataset.wire))) } catch { /* open again next time */ }
+}
+phone.addEventListener('change', folds); folds()
+addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); fold(form.q.closest('fieldset'), false); wire(); form.q.focus() } })
 $('dock').addEventListener('scroll', wire)
 
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
@@ -282,6 +326,19 @@ async function copy(text) {
   $('copied').value = text; $('copied').hidden = false
   try { await navigator.clipboard.writeText(text); $('next-state').textContent = 'Copied. This is the text:' }
   catch { $('copied').select(); $('next-state').textContent = 'Press Ctrl+C to copy this text:' }
+}
+// From the panel: the button itself says that it worked. The window with the text opens only when the browser does not allow copying.
+async function take(button, text) {
+  const was = button.dataset.was ||= button.textContent
+  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; setTimeout(() => { button.textContent = was }, 1600) }
+  catch { steps(); copy(text) }
+}
+const here = () => address() && dataName() !== OWN ? location.origin + location.pathname + '#' + address() : ''
+$('take-list').onclick = e => take(e.target, checklist(set, T, done, here()))
+$('take-link').onclick = e => take(e.target, here())
+$('take-csv').onclick = () => {
+  const url = URL.createObjectURL(new Blob([writeCsv(set)], {type: 'text/csv'}))
+  el('a', {href: url, download: set.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.csv'}).click(); setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 function steps() {
   $('step-badge').hidden = !set.score; $('step-prompt').hidden = !set.findings?.length

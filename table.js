@@ -64,14 +64,18 @@ export function readTable(text) {
 }
 
 // The way back: maps become one table. A card that is already there is kept once.
-export function writeTable(...sets) {
-  const extra = [...new Set(sets.flatMap(s => (s.facts || []).map(f => f.name)))], rows = new Map(), quote = c => /[\t\n"]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c
+const quoted = (c, mark) => mark.test(c) ? `"${c.replaceAll('"', '""')}"` : c
+function table(sets) {
+  const extra = [...new Set(sets.flatMap(s => (s.facts || []).map(f => f.name)))], rows = new Map()
   for (const {kinds, areas, items} of sets) {
     const name = new Map(items.map(i => [i.id, i.name]))
     for (const i of items) if (!rows.has(i.name.toLowerCase())) rows.set(i.name.toLowerCase(), [i.name, kinds[i.kind].name, areas[i.area].name, i.from.map(id => name.get(id)).join('; '), i.text, i.links?.[0]?.[1] || '', ...extra.map(f => String(i.facts?.[f] ?? ''))])
   }
-  return [['Name', 'Kind', 'Area', 'Stands on', 'Description', 'Link', ...extra], ...rows.values()].map(r => r.map(quote).join('\t')).join('\n')
+  return [['Name', 'Kind', 'Area', 'Stands on', 'Description', 'Link', ...extra], ...rows.values()]
 }
+export const writeTable = (...sets) => table(sets).map(r => r.map(c => quoted(c, /[\t\n"]/)).join('\t')).join('\n')
+// A file for a spreadsheet. The space keeps it from running a cell that starts like a formula; reading the file back removes it.
+export const writeCsv = set => '\ufeff' + table([set]).map(r => r.map(c => quoted(/^[=+@-]/.test(c) ? ' ' + c : c, /[,\n"]/)).join(',')).join('\r\n') + '\r\n'
 
 // Spreadsheets save CSV as UTF-8 or, on many Windows computers in Central Europe, as Windows-1250.
 export function decode(buffer) {

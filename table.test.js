@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {STARTER, cells, decode, readTable, writeTable} from './table.js'
+import {STARTER, cells, decode, readTable, writeCsv, writeTable} from './table.js'
 
 test('the starter table is a valid map', () => {
   const {kinds, areas, items} = readTable(STARTER)
@@ -39,3 +39,8 @@ test('maps joined into one table keep links and lose nothing', () => {
 })
 test('older Windows encoding', () => assert.equal(decode(Uint8Array.from([0xb3, 0xf3, 0x9f])), 'łóź'))
 test('a quote inside a cell stays as typed', () => assert.deepEqual(cells('a "b",c'), [['a "b"', 'c']]))
+test('a CSV file reads back the same and starts no formulas', () => {
+  const set = readTable('Name\tKind\tStands on\tHours\n=1+1\tError\t\t2\nFix it, now\tFix\t=1+1\t3'), text = writeCsv(set), back = readTable(text)
+  assert.match(text, /\r\n =1\+1,/); assert.match(text, /"Fix it, now",Fix,General?|"Fix it, now",Fix/)
+  assert.deepEqual(back.items.map(i => [i.name, i.from, i.facts]), set.items.map(i => [i.name, i.from, i.facts]))
+})

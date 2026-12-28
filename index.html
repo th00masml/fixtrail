@@ -25,19 +25,30 @@
     <p id="about"></p>
   </header>
   <form id="controls">
-    <fieldset class="node" data-wire="data"><legend>Map</legend>
-      <select name="data" aria-label="Map"></select>
-      <button type="button" id="edit" class="main">Use your own data</button>
+    <fieldset class="node" data-wire="data"><legend><button type="button">Map</button></legend>
+      <div class="row"><select name="data" aria-label="Map"></select>
+      <button type="button" id="edit" class="main" title="Use your own data">Add yours</button></div>
     </fieldset>
-    <fieldset class="node" data-wire="q"><legend>Find</legend>
-      <input type="search" name="q" placeholder="Type a word" autocomplete="off" enterkeyhint="search" aria-label="Find in names and descriptions">
+    <fieldset class="node" data-wire="done" id="todo"><legend><button type="button">To do</button></legend>
+      <p id="progress" role="status"></p><progress id="bar" aria-labelledby="progress"></progress>
+      <div id="steps"></div>
     </fieldset>
-    <fieldset class="node" data-wire="by"><legend>Arrange</legend>
+    <fieldset class="node" data-wire="q"><legend><button type="button">Filter</button></legend>
+      <input type="search" name="q" placeholder="Type a word, or press /" autocomplete="off" enterkeyhint="search" aria-label="Find in names and descriptions">
+      <div id="kinds"></div>
+      <div id="only"></div>
+      <label id="hide"><input type="checkbox" name="hide">hide what is done</label>
+      <button type="button" id="clear" class="main" hidden>Clear filters</button>
+    </fieldset>
+    <fieldset class="node" data-wire="by"><legend><button type="button">Arrange</button></legend>
       <label class="pair">Group <select name="by"></select></label>
       <label class="pair">Sort <select name="sort"></select></label>
       <label><input type="checkbox" name="flip">reverse order</label>
     </fieldset>
-    <fieldset class="node" data-wire="keep"><legend>Show</legend><div id="kinds"></div>
+    <fieldset class="node" data-wire="take"><legend><button type="button">Take with you</button></legend>
+      <div class="takes"><button type="button" id="take-list" class="main">Copy to-do list</button>
+      <button type="button" id="take-link" class="main">Copy link</button>
+      <button type="button" id="take-csv" class="main">Download CSV</button></div>
     </fieldset>
   </form>
   <p class="note" id="hint"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M19 23C8 22 4 14 7 4M2 9l5-6 5 5"/></svg><span>Click a card to see what it stands on and what it feeds.</span></p>
@@ -92,7 +103,7 @@
       <p id="state" class="state" role="status"></p>
       <details><summary>What goes in each column</summary>
         <dl><dt>Name</dt><dd>What the card says. The only column you need.</dd>
-        <dt>Kind</dt><dd>Its type. Kinds run left to right in the order they first appear.</dd>
+        <dt>Kind</dt><dd>Its type. Kinds run left to right in the order they first appear. A kind called Task, Step, Fix or To do makes a list to tick off.</dd>
         <dt>Area</dt><dd>The topic it belongs to.</dd>
         <dt>Stands on</dt><dd>Names of the cards it rests on, with ; between them.</dd>
         <dt>Description</dt><dd>Shown when you click the card.</dd>
