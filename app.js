@@ -452,7 +452,7 @@ async function exchange() {
 }
 function state() {
   const on = sync.on(), at = sync.state()
-  $('sync').textContent = failed ? 'Sync: problem' : 'Sync'; $('link-on').hidden = !on; $('link-new').hidden = on
+  $('sync').textContent = failed ? 'Supabase: problem' : on ? 'Supabase: connected' : 'Connect Supabase'; $('link-on').hidden = !on; $('link-new').hidden = on
   $('link-who').textContent = on ? `Connected to ${new URL(at.url).hostname} as ${at.email}. ${at.last ? `Last synced ${time(at.last)}.` : ''}` : ''
   if ($('link').open || failed) linked(failed, !!failed)
 }

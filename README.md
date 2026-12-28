@@ -49,7 +49,7 @@ Optional. The page works fully without it. If you want the same maps on several 
 2. Open **SQL Editor**, paste [supabase.sql](supabase.sql) and press **Run**. It makes one table.
 3. Open **Authentication**, then **Users**, and press **Add user**. Type an email and a new password, and turn on **Auto Confirm User**.
 4. In the project settings, copy the **Project URL** and the **publishable key**.
-5. On the page, press **Sync** under **Map**, fill in the form and press **Connect**. Do the same on every device.
+5. On the page, press **Connect Supabase** under **Map**, fill in the form and press **Connect**. Do the same on every device.
 
 Changes are sent about a second after you make them. Another device receives them when you open the page or come back to it. For each map the later change wins, so finish on one device before you go on with the same map on another. Offline changes are sent later. The history itself stays in each browser.
 
