@@ -32,10 +32,10 @@
     <fieldset class="node" data-wire="q"><legend>Find</legend>
       <input type="search" name="q" placeholder="Type a word" autocomplete="off" enterkeyhint="search" aria-label="Find in names and descriptions">
     </fieldset>
-    <fieldset class="node" data-wire="by"><legend>Group by</legend>
-      <label><input type="radio" name="by" value="area" checked>area</label>
-      <label><input type="radio" name="by" value="kind">kind</label>
-      <label><input type="radio" name="by" value="links">number of links</label>
+    <fieldset class="node" data-wire="by"><legend>Arrange</legend>
+      <label class="pair">Group <select name="by"></select></label>
+      <label class="pair">Sort <select name="sort"></select></label>
+      <label><input type="checkbox" name="flip">reverse order</label>
     </fieldset>
     <fieldset class="node" data-wire="keep"><legend>Show</legend><div id="kinds"></div>
     </fieldset>
@@ -68,7 +68,7 @@
   </div>
   <aside id="info" class="node" hidden aria-live="polite">
     <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
-    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><div id="i-o"></div><div id="i-l"></div></div>
+    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><dl id="i-f"></dl><div id="i-o"></div><div id="i-l"></div></div>
   </aside>
 </main>
 <dialog id="next" class="node sheet" aria-labelledby="next-t">
@@ -96,7 +96,8 @@
         <dt>Area</dt><dd>The topic it belongs to.</dd>
         <dt>Stands on</dt><dd>Names of the cards it rests on, with ; between them.</dd>
         <dt>Description</dt><dd>Shown when you click the card.</dd>
-        <dt>Link</dt><dd>A web address to open from the card.</dd></dl>
+        <dt>Link</dt><dd>A web address to open from the card.</dd>
+        <dt>Any other</dt><dd>Priority, Date, Hours or anything else. You can sort by it.</dd></dl>
       </details>
       <div class="acts"><button id="show" value="show" class="main go">Show map</button>
         <label class="main">Open CSV file<input type="file" id="file" accept=".csv,.tsv,.txt"></label>

@@ -3,6 +3,7 @@
 import {STARTER, decode, readTable, writeTable} from './table.js'
 import {run} from './dev.js'
 import {guess} from './review.js'
+import {groups, shown, sorter} from './sort.js'
 import {badge, prompt, since} from './actions.js'
 
 const $ = id => document.getElementById(id)
@@ -37,10 +38,15 @@ function menu(value) {
   $('edit').textContent = maps.has(OWN) ? 'Edit your data' : 'Use your own data'
 }
 
+function choices() {
+  const facts = set.facts || [], fill = (select, list) => { const was = select.value; select.replaceChildren(...list.map(([value, textContent]) => el('option', {value, textContent}))); if (list.some(([v]) => v === was)) select.value = was }
+  fill(form.by, [['area', 'area'], ['kind', 'kind'], ['links', 'number of links'], ...facts.filter(f => f.group).map(f => ['fact:' + f.name, f.name.toLowerCase()])])
+  fill(form.sort, [['links', 'most linked'], ['name', 'name'], ['listed', 'order added'], ...facts.map(f => ['fact:' + f.name, f.name.toLowerCase()])])
+}
 function load() {
   set = maps.get(dataName())
   $('more').hidden = dataName() !== ANSWER; $('about').textContent = set.about; $('title').textContent = set.name
-  $('edges').replaceChildren(); $('cards').replaceChildren()
+  choices(); $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name)))
   N = set.items.map(item => { const end = item.kind === last && last > 0; return {...item, end, tint: tint(item.kind), u: 0, x: 0, y: 0, w: end ? 196 : 162, h: end ? 52 : 44} })
@@ -48,7 +54,7 @@ function load() {
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
   for (const l of L) { l.a.u++; l.b.u++; l.el = $('edges').appendChild(svg()) }
   for (const n of N) {
-    n.find = `${n.name} ${n.text} ${set.kinds[n.kind].name} ${set.areas[n.area].name}`.toLowerCase()
+    n.find = `${n.name} ${n.text} ${set.kinds[n.kind].name} ${set.areas[n.area].name} ${Object.entries(n.facts || {}).map(f => f.join(' ')).join(' ')}`.toLowerCase()
     n.el = $('cards').appendChild(el('button', {type: 'button', title: n.name, className: `card k${n.tint}${n.end ? ' end' : ''}`}, el('span', {textContent: n.name}), el('small', {textContent: n.u})))
     n.el.setAttribute('aria-label', `${n.name}, ${set.kinds[n.kind].name}, ${n.u} links`)
     n.el.onclick = () => { if (!moved) pick(n) }
@@ -71,7 +77,7 @@ const FILE = {
 }
 
 function columns(items, by) {
-  if (by === 'area') {
+  if (by === 'area' || by.startsWith('fact:')) {
     const step = n => phone.matches ? Math.floor(n.kind * 2 / set.kinds.length) : n.kind
     return set.kinds.map((_, s) => items.filter(n => step(n) === s)).filter(c => c.length)
   }
@@ -84,9 +90,9 @@ function file(animate = true) {
   const s = Object.fromEntries(new FormData(form)), keep = new FormData(form).getAll('keep'), words = s.q.toLowerCase().split(/\s+/).filter(Boolean)
   for (const n of N) n.show = keep.includes(String(n.kind)) && words.every(w => n.find.includes(w))
   if (sel && !sel.show) pick(null)
-  const order = (a, b) => b.u - a.u || a.name.localeCompare(b.name)
-  const groups = FILE[s.by]().map(g => {
-    const items = N.filter(n => n.show && g.has(n)).sort((a, b) => (s.by === 'area' && a.kind - b.kind) || order(a, b))
+  const order = sorter(s.sort.replace(/^fact:/, ''), set.facts, !!s.flip), lanes = s.by === 'area' || s.by.startsWith('fact:'), filed = lanes && s.by !== 'area' ? groups(set.facts.find(f => 'fact:' + f.name === s.by), N) : FILE[s.by]()
+  const frames = filed.map(g => {
+    const items = N.filter(n => n.show && g.has(n)).sort((a, b) => (lanes && a.kind - b.kind) || order(a, b))
     const cols = columns(items, s.by); let x = 20, h = 0
     for (const c of cols) {
       let y = 82
@@ -98,10 +104,10 @@ function file(animate = true) {
 
   // Try every number of frames per row and take the one that shows the text largest.
   const box = view.getBoundingClientRect(); let best = null
-  for (let per = 1; per <= (phone.matches ? 1 : Math.max(1, groups.length)); per++) {
+  for (let per = 1; per <= (phone.matches ? 1 : Math.max(1, frames.length)); per++) {
     let y = 0, w = 0; const at = []
-    for (let i = 0; i < groups.length; i += per) {
-      const row = groups.slice(i, i + per); let x = 0
+    for (let i = 0; i < frames.length; i += per) {
+      const row = frames.slice(i, i + per); let x = 0
       for (const g of row) { at.push([x, y]); x += g.w + 26 }
       w = Math.max(w, x - 26); y += Math.max(...row.map(g => g.h)) + 26
     }
@@ -109,8 +115,8 @@ function file(animate = true) {
     if (!best || k > best.k) best = {k, at, w, h: y - 26}
   }
   size = best || {w: 1, h: 1}
-  groups.forEach((g, i) => { [g.x, g.y] = best.at[i]; for (const n of g.items) { n.tx = g.x + n.gx; n.ty = g.y + n.gy } })
-  $('frames').replaceChildren(...groups.map(g => {
+  frames.forEach((g, i) => { [g.x, g.y] = best.at[i]; for (const n of g.items) { n.tx = g.x + n.gx; n.ty = g.y + n.gy } })
+  $('frames').replaceChildren(...frames.map(g => {
     const f = el('section', {className: 'frame'}, el('h3', {textContent: g.name}), el('p', {textContent: g.about}))
     f.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`; return f
   }))
@@ -159,6 +165,7 @@ function pick(n) {
   if (!sel) return
   $('info').className = `node k${sel.tint}`
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
+  $('i-f').replaceChildren(...Object.entries(sel.facts || {}).flatMap(([name, value]) => [el('dt', {textContent: name}), el('dd', {textContent: shown(value)})]))
   const card = sel
   $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).map(([label, url]) => el('a', {href: url, target: '_blank', rel: 'noopener', textContent: label})),
     ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo)})] : [],

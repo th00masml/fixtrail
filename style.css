@@ -44,6 +44,9 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:30px;height:8px;bo
 input[type=range]::-moz-range-thumb{width:30px;height:8px;border:0;border-radius:3px;background:var(--set)}
 select,input[type=search]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:4px 8px}
 select{font:inherit;color:inherit;cursor:pointer}
+.pair{justify-content:space-between;min-height:34px!important}.pair select{width:140px}
+input[name=flip]{--c:var(--mute)}
+#i-f{margin:12px 0 0}#i-f:empty{display:none}#i-f dt{color:var(--mute)}#i-f dd{color:var(--text)}
 .main{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:4px;background:#3a3d3d;cursor:pointer}
 .main:hover{border-color:var(--mute)}
 .main:focus-within{outline:2px solid var(--pink);outline-offset:2px}
