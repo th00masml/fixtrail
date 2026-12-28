@@ -6,6 +6,7 @@ import {guess} from './review.js'
 import {groups, shown, sorter} from './sort.js'
 import {checklist, finished, todo} from './panel.js'
 import {connect, mark as fingerprint, slim, sound} from './db.js'
+import {connectSync} from './sync.js'
 import {badge, prompt, since} from './actions.js'
 
 const $ = id => document.getElementById(id)
@@ -22,7 +23,7 @@ const curve = (x1, y1, x2, y2) => { const k = Math.max(36, Math.abs(x2 - x1) / 2
 
 const form = $('controls'), dataName = () => form.data.value
 const maps = new Map(), OWN = 'mine'
-const db = await connect()
+const db = await connect(), sync = connectSync(db)
 let set, N = [], L = [], T = [], done = new Set(), current
 
 /* ---- data: data/maps.json lists the files; a visitor's own table stays in this browser ---- */
@@ -33,7 +34,7 @@ async function get(file) {
   try { return {name: file.replace(/\.\w+$/, '').replace(/[-_]/g, ' '), about: '', ...readTable(decode(await answer.arrayBuffer()))} }
   catch (error) { throw new Error(`data/${file}: ${error.message}`) }
 }
-const own = text => { const made = readTable(text); return {name: 'Your map', about: 'Your own data. It stays in this browser.', ...made} }
+const own = text => { const made = readTable(text); return {name: 'Your map', about: 'Your own data.', ...made} }
 const saved = () => db.maps.get(OWN)?.text
 const time = when => new Date(when).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})
 function menu(value) {
@@ -80,10 +81,10 @@ function arrange(view) {
 }
 function kept(failed) {
   const r = db.maps.get(current); $('kept').classList.toggle('bad', !!failed || !db.ok)
-  $('kept').textContent = failed ? 'This change could not be saved. Free some space, or save a copy from History.' : !db.ok ? 'This browser allows no database. Changes last until you close the page.' : r ? `Saved ${time(r.when)}` : 'Your changes are saved as you make them.'
+  $('kept').textContent = failed ? 'This change could not be saved. Free some space, or save a copy from History.' : !db.ok ? 'This browser allows no database. Changes last until you close the page.' : r ? `Saved ${time(r.when)}${sync.on() ? ', synced' : ''}` : 'Your changes are saved as you make them.'
 }
 // Every change goes through here. An entry with "what" is also written to the history.
-const save = (id, fn, entry) => db.change(id, r => { r.name = maps.get(id)?.name || r.name || id; fn(r) }, entry).then(() => kept(), () => kept(true))
+const save = (id, fn, entry) => db.change(id, r => { r.name = maps.get(id)?.name || r.name || id; fn(r) }, entry).then(() => { kept(); soon() }, () => kept(true))
 function list() {
   T = todo(set); done = set.done ||= new Set(db.maps.get(current)?.done)
   $('todo').hidden = $('hide').hidden = $('take-list').hidden = !T.length; form.hide.checked = false
@@ -403,27 +404,28 @@ function refresh() {
 }
 async function log() {
   const lines = await db.history()
-  $('past-about').textContent = lines.length ? 'The last 200 changes, newest first. They are kept in this browser and sent nowhere.' : 'Nothing has changed yet. Ticks, checks and your own table will be listed here.'
+  $('past-about').textContent = lines.length ? 'The last 200 changes, newest first. They are kept in this browser.' : 'Nothing has changed yet. Ticks, checks and your own table will be listed here.'
   $('log').replaceChildren(...lines.map(e => el('li', {}, el('div', {}, e.what, el('small', {textContent: `${e.name}, ${time(e.when)}`})),
     ...usable(e) ? [el('button', {type: 'button', className: 'main', textContent: 'Go back to this', onclick: () => back(e)})] : [])))
   $('drop-map').hidden = !db.maps.has(current); $('drop-all').hidden = $('save-copy').hidden = !db.maps.size
 }
 async function back(e) {
   try { await db.change(e.map, r => { r.name = e.name; if (e.set) r.set = e.set; else r.text = e.text }, {what: `Went back to ${time(e.when)}`, ...e.set ? {set: e.set} : {text: e.text}}) } catch { return told('This could not be saved. Free some space and try again.', true) }
-  refresh(); $('past').close(); show(e.map)
+  soon(); refresh(); $('past').close(); show(e.map)
 }
 async function forget(id) {
-  try { await db.drop(id) } catch { return told('This could not be deleted. Reload the page and try again.', true) }
+  const ids = id ? [id] : [...db.maps.keys()]
+  try { await db.drop(id); sync.deleted(ids); soon() } catch { return told('This could not be deleted. Reload the page and try again.', true) }
   refresh(); show(maps.has(current) ? current : undefined); if ($('past').open) log()
 }
 $('history').onclick = async () => { told(''); await log(); $('past').showModal() }
 $('again').onclick = () => again(set.share)
-$('drop-map').onclick = () => { if (confirm(`Delete the saved changes of "${set.name}" and their history? This cannot be undone.`)) forget(current) }
-$('drop-all').onclick = () => { if (confirm('Delete all saved checks, ticks, your own table and the history from this browser? This cannot be undone.')) forget() }
+$('drop-map').onclick = () => { if (confirm(`Delete the saved changes of "${set.name}" and their history${sync.on() ? ', here and in your Supabase' : ''}? This cannot be undone.`)) forget(current) }
+$('drop-all').onclick = () => { if (confirm('Delete all saved checks, ticks, your own table and the history from this browser' + (sync.on() ? ' and from your Supabase' : '') + '? This cannot be undone.')) forget() }
 $('save-copy').onclick = async () => { download(await db.backup(), `knowledge-map-${new Date().toISOString().slice(0, 10)}.json`, 'application/json'); told('Saved to your downloads. It may hold your own data, so keep it where you keep such files.') }
 $('load-copy').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return
-  try { const n = await db.restore(await f.text()); refresh(); show(maps.has(current) ? current : undefined); await log(); told(n ? `Loaded ${n} ${n === 1 ? 'map' : 'maps'}.` : 'Everything in this copy is already here.') } catch (error) { told(error.message, true) }
+  try { const n = await db.restore(await f.text()); soon(); refresh(); show(maps.has(current) ? current : undefined); await log(); told(n ? `Loaded ${n} ${n === 1 ? 'map' : 'maps'}.` : 'Everything in this copy is already here.') } catch (error) { told(error.message, true) }
 }
 // Another tab changed something: take over its ticks without moving the map.
 db.onchange = () => {
@@ -432,6 +434,49 @@ db.onchange = () => {
   for (const box of $('steps').querySelectorAll('input')) box.checked = done.has(box.value)
   tick(); kept(); if (form.hide.checked) file()
 }
+
+/* ---- sync with the visitor's own Supabase ---- */
+const linked = (text, bad = false) => { $('link-state').textContent = text; $('link-state').classList.toggle('bad', bad) }
+let waiting, failed = ''
+// A moment after the last change, so ten ticks are one request.
+function soon() { if (sync.on()) { clearTimeout(waiting); waiting = setTimeout(exchange, 1500) } }
+async function exchange() {
+  clearTimeout(waiting); if (!sync.on()) return
+  const was = JSON.stringify([db.maps.get(current)?.text, db.maps.get(current)?.set])
+  try {
+    const {in: ids} = await sync.run(); failed = ''
+    if (!ids.length) return
+    // Show the map again only when its cards changed. New ticks are taken over in place.
+    if (ids.includes(current) && was !== JSON.stringify([db.maps.get(current)?.text, db.maps.get(current)?.set])) { refresh(); show(maps.has(current) ? current : undefined) } else db.onchange()
+  } catch (error) { failed = error.message } finally { state() }
+}
+function state() {
+  const on = sync.on(), at = sync.state()
+  $('sync').textContent = failed ? 'Sync: problem' : 'Sync'; $('link-on').hidden = !on; $('link-new').hidden = on
+  $('link-who').textContent = on ? `Connected to ${new URL(at.url).hostname} as ${at.email}. ${at.last ? `Last synced ${time(at.last)}.` : ''}` : ''
+  if ($('link').open || failed) linked(failed, !!failed)
+}
+const fields = $('link-form').elements
+$('sync').onclick = () => { const at = sync.state(); linked(''); $('link-text').hidden = true; for (const n of ['url', 'key', 'email']) fields[n].value ||= at[n] || ''; state(); $('link').showModal() }
+$('link-x').onclick = () => $('link').close()
+$('link').addEventListener('close', () => { fields.password.value = '' })
+$('link-sql').onclick = async () => {
+  try {
+    const text = await (await fetch('supabase.sql')).text(); $('link-text').value = text; $('link-text').hidden = false
+    try { await navigator.clipboard.writeText(text); linked('Copied. This is the script:') } catch { $('link-text').select(); linked('Press Ctrl+C to copy the script:') }
+  } catch { linked('The script could not be loaded. Check your internet and try again.', true) }
+}
+$('link-form').addEventListener('submit', async e => {
+  e.preventDefault(); $('link-go').disabled = true; $('link-text').hidden = true; linked('Connecting.')
+  try {
+    await sync.connect({url: fields.url.value, key: fields.key.value, email: fields.email.value, password: fields.password.value}); fields.password.value = ''
+    await exchange(); if (!failed) linked('Connected. Your maps are now in your database too.')
+  } catch (error) { linked(error.message, true) } finally { $('link-go').disabled = false; kept() }
+})
+$('link-now').onclick = async () => { linked('Syncing.'); await exchange(); if (!failed) linked('Everything is up to date.') }
+$('link-off').onclick = async () => { await sync.leave(); failed = ''; state(); kept(); linked('Disconnected. Your maps stay in this browser and in your database.') }
+addEventListener('visibilitychange', () => { if (!document.hidden) exchange() })
+addEventListener('online', exchange)
 
 /* ---- start ---- */
 // What to ask to repeat a check, from its address.
@@ -463,7 +508,7 @@ try {
   await move(); refresh()
   menu(); visit(); file(false)
   new ResizeObserver(() => { file(false); wire() }).observe(view)
-  addEventListener('hashchange', visit)
+  addEventListener('hashchange', visit); state(); exchange()
 } catch (error) {
   $('none').firstElementChild.textContent = `The data could not be loaded. ${error.message}`; $('all').hidden = true; $('none').hidden = false
 }

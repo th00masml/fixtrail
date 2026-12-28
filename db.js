@@ -52,6 +52,14 @@ export async function connect(name = FORMAT) {
       log = log.filter(e => id && e.map !== id); if (id) maps.delete(id); else maps.clear()
       heard?.postMessage(id || '')
     },
+    // Records that came from another device keep their time, so they are not sent back.
+    async take(records, gone = []) {
+      const newer = records.filter(r => !(maps.get(r.id)?.when >= r.when)), lines = newer.filter(r => r.set || r.text).map(r => ({map: r.id, name: r.name, when: r.when, what: 'Synced from another device', ...r.set ? {set: r.set} : {text: r.text}}))
+      if (!newer.length && !gone.length) return
+      if (base) { await both(async (m, l) => { for (const r of newer) { const now = await ask(m.get(r.id)); if (!(now?.when >= r.when)) m.put(r) } for (const id of gone) m.delete(id); for (const e of lines) l.add(e) }); await read() }
+      else { for (const r of newer) maps.set(r.id, r); for (const id of gone) maps.delete(id); log = [...log, ...lines.map((e, i) => ({n: (log.at(-1)?.n || 0) + 1 + i, ...e}))].slice(-LOG) }
+      heard?.postMessage('')
+    },
     async backup() { return JSON.stringify({format: FORMAT, version: 1, saved: new Date().toISOString(), maps: [...maps.values()], log: (await db.history()).reverse()}) },
     // Adds a copy to what is here. For a map in both, the one changed later stays.
     async restore(text) {
@@ -73,12 +81,13 @@ export function sound(set) {
   return named(set.kinds) && named(set.areas) && ids.size === set.items.length && (set.facts === undefined || Array.isArray(set.facts) && named(set.facts)) && set.items.every(i =>
     typeof i.id === 'string' && typeof i.name === 'string' && typeof i.text === 'string' && set.kinds[i.kind] && set.areas[i.area] && Array.isArray(i.from) && i.from.every(id => ids.has(id)) && (i.links === undefined || Array.isArray(i.links) && i.links.every(Array.isArray)))
 }
+const fits = r => typeof r?.when === 'number' && typeof r.name === 'string' && (r.set === undefined || sound(r.set)) && (r.text === undefined || typeof r.text === 'string')
+export const clean = records => records.filter(r => fits(r) && typeof r.id === 'string' && Array.isArray(r.done))
 export function unpack(text) {
   let copy; try { copy = JSON.parse(text) } catch { /* said below */ }
   if (copy?.format !== FORMAT || !Array.isArray(copy.maps) || !Array.isArray(copy.log)) throw new Error('This is not a copy made by this page. Choose the file from "Save a copy".')
   if (copy.version !== 1) throw new Error('This copy was made by a newer version of the page. Reload the page and try again.')
-  const fits = r => typeof r?.when === 'number' && typeof r.name === 'string' && (r.set === undefined || sound(r.set)) && (r.text === undefined || typeof r.text === 'string')
-  return {maps: copy.maps.filter(r => fits(r) && typeof r.id === 'string' && Array.isArray(r.done)), log: copy.log.filter(e => fits(e) && typeof e.map === 'string' && typeof e.what === 'string')}
+  return {maps: clean(copy.maps), log: copy.log.filter(e => fits(e) && typeof e.map === 'string' && typeof e.what === 'string')}
 }
 
 // What a check needs to be shown again. GitHub's full description of a repository is not part of it.

@@ -29,7 +29,7 @@
       <div class="row"><select name="data" aria-label="Map"></select>
       <button type="button" id="edit" class="main" title="Use your own data">Add yours</button></div>
       <p id="kept" role="status"></p>
-      <div class="takes"><button type="button" id="history" class="main">History</button><button type="button" id="again" class="main">Check again</button></div>
+      <div class="takes"><button type="button" id="history" class="main">History</button><button type="button" id="again" class="main">Check again</button><button type="button" id="sync" class="main">Sync</button></div>
     </fieldset>
     <fieldset class="node" data-wire="done" id="todo"><legend><button type="button">To do</button></legend>
       <p id="progress" role="status"></p><progress id="bar" aria-labelledby="progress"></progress>
@@ -90,7 +90,7 @@
     <div class="body">
       <div class="step" id="step-prompt"><button type="button" id="prompt" class="main go">Copy prompt for AI</button><p>All problems with their places, ready to paste into Claude, Cursor or Copilot.</p></div>
       <div class="step" id="step-badge"><button type="button" id="badge" class="main">Copy badge for the README</button><p>Shows the project checks passed today and links to a fresh check. The picture comes from shields.io.</p></div>
-      <div class="step"><button type="button" id="keep" class="main">Keep in my map</button><p>Adds these cards to your own data in this browser.</p></div>
+      <div class="step"><button type="button" id="keep" class="main">Keep in my map</button><p>Adds these cards to your own data.</p></div>
       <p id="next-state" class="state" role="status"></p>
       <textarea id="copied" rows="8" readonly hidden spellcheck="false" aria-label="Copied text"></textarea>
     </div>
@@ -108,6 +108,36 @@
         <button type="button" id="drop-map" class="main">Delete this map</button>
         <button type="button" id="drop-all" class="main">Delete everything</button></div>
       <p class="quiet">A copy is one file with all maps, ticks and history. Load it in another browser or on another computer to go on there.</p>
+    </div>
+  </form>
+</dialog>
+<dialog id="link" class="node sheet" aria-labelledby="link-t">
+  <form id="link-form">
+    <div class="bar"><h2 id="link-t">Sync between devices</h2><button type="button" id="link-x">Close</button></div>
+    <div class="body">
+      <div id="link-on" hidden>
+        <p id="link-who"></p>
+        <div class="acts"><button type="button" id="link-now" class="main go">Sync now</button><button type="button" id="link-off" class="main">Disconnect</button></div>
+      </div>
+      <div id="link-new">
+        <p>Optional. Without it everything is saved in this browser. To share your maps between devices, connect your own Supabase database. It takes about five minutes, and Supabase has a free plan.</p>
+        <ol class="how">
+          <li>Open <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">the Supabase dashboard</a>, sign up and create a <b>new project</b>.</li>
+          <li>Open <b>SQL Editor</b>, paste this script and press <b>Run</b>. It makes one table that only its owner can read.<br><button type="button" id="link-sql" class="main">Copy the script</button> <a href="supabase.sql" target="_blank">See it first</a></li>
+          <li>Open <b>Authentication</b>, then <b>Users</b>, and press <b>Add user</b>. Type an email and a new password, and turn on <b>Auto Confirm User</b>.</li>
+          <li>Open the project settings, copy the <b>Project URL</b> and the <b>publishable key</b>, and fill in this form. Do the same on every device.</li>
+        </ol>
+        <div class="fields">
+          <label>Project URL<input name="url" type="text" inputmode="url" required placeholder="https://abcd.supabase.co" autocomplete="off" spellcheck="false"></label>
+          <label>Publishable key<input name="key" type="text" required placeholder="sb_publishable_..." autocomplete="off" spellcheck="false"></label>
+          <label>Email from step 3<input name="email" type="email" required autocomplete="username"></label>
+          <label>Password from step 3<input name="password" type="password" required autocomplete="current-password"></label>
+        </div>
+        <div class="acts"><button id="link-go" class="main go">Connect</button></div>
+        <p class="quiet">Never paste the secret key. The password goes only to your Supabase project and is not saved here.</p>
+      </div>
+      <p id="link-state" class="state" role="status"></p>
+      <textarea id="link-text" rows="6" readonly hidden spellcheck="false" aria-label="Script for the SQL Editor"></textarea>
     </div>
   </form>
 </dialog>
@@ -131,7 +161,7 @@
         <label class="main">Open CSV file<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
         <button type="button" id="copy" class="main">Copy for a spreadsheet</button>
         <button type="button" id="forget" class="main" hidden>Delete</button></div>
-      <p class="quiet">Your data stays in this browser. Nothing is uploaded.</p>
+      <p class="quiet">Your data stays in this browser, and in your own database if you connect one under Sync.</p>
     </div>
   </form>
 </dialog>

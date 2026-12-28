@@ -39,7 +39,23 @@ Checks, ticks, the chosen grouping and your own table are saved in a database in
 - The last 50 checks are kept. Older ones make room for new ones.
 - You can delete one map with its history, or everything.
 
-The database belongs to one browser on one device. It does not sync by itself, and clearing the browser's site data deletes it, so save a copy of what matters.
+The database belongs to one browser on one device. Clearing the browser's site data deletes it, so save a copy of what matters, or connect your own database as described next.
+
+## Sync between devices with your own Supabase
+
+Optional. The page works fully without it. If you want the same maps on several devices, connect a Supabase project that belongs to you:
+
+1. Open the [Supabase dashboard](https://supabase.com/dashboard), sign up and create a new project.
+2. Open **SQL Editor**, paste [supabase.sql](supabase.sql) and press **Run**. It makes one table.
+3. Open **Authentication**, then **Users**, and press **Add user**. Type an email and a new password, and turn on **Auto Confirm User**.
+4. In the project settings, copy the **Project URL** and the **publishable key**.
+5. On the page, press **Sync** under **Map**, fill in the form and press **Connect**. Do the same on every device.
+
+Changes are sent about a second after you make them. Another device receives them when you open the page or come back to it. For each map the later change wins, so finish on one device before you go on with the same map on another. Offline changes are sent later. The history itself stays in each browser.
+
+**Is it safe?** The table can be read only after signing in, and each user reaches only their own rows. The publishable key is made for use in browsers. Never paste the secret key; the page refuses it. The password goes only to your project and is not saved, but the browser keeps a sign-in token until you press **Disconnect**.
+
+**Free plan.** Supabase may pause a free project after about a week with little use. Your maps stay in the browser meanwhile. Restore the project in the dashboard and syncing goes on.
 
 ## Sort and group
 
@@ -86,9 +102,10 @@ It looks for about twenty well-known mistakes, such as keys in the code, queries
 | Pasted code, your own table | Nothing |
 | An account, repository or pull request | Its name to GitHub, and package names with versions to [OSV](https://osv.dev). For a single repository, also up to two of its topics and its language to [dev.to](https://dev.to), for articles |
 | An error | One line of the message to Stack Overflow and GitHub. Paths, addresses, e-mails and long codes are removed first, but look it over if it may hold something private |
+| Sync, if you connect it | Your maps, ticks and own table to your own Supabase project |
 | A search | Your words to GitHub, and up to three of them to dev.to |
 
-What is saved stays in your browser. A badge loads its picture from shields.io.
+Without sync, what is saved stays in your browser. A badge loads its picture from shields.io.
 
 ## Your own data
 
@@ -117,6 +134,7 @@ Plain HTML, CSS and JavaScript, with no dependencies, no build step and no serve
 - [library.js](library.js) holds the solutions, articles and tools for each finding, the manuals for errors, and the rules for extension ideas.
 - [panel.js](panel.js) makes the to-do list, works out what is finished and writes the list as text.
 - [db.js](db.js) saves maps and their history, and makes and reads copies.
+- [sync.js](sync.js) exchanges maps with a Supabase project, and [supabase.sql](supabase.sql) makes the table there.
 - [sort.js](sort.js) puts cards in order and in groups.
 - [actions.js](actions.js) makes the files, the prompt, the badge and the comparison with the last check.
 - [table.js](table.js) reads and writes tables.
