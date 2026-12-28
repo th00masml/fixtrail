@@ -1,6 +1,6 @@
 // Newest version when online, last saved copy when offline.
 const CACHE = 'knowledge-map'
-const FILES = ['./', 'style.css', 'app.js', 'table.js', 'dev.js', 'review.js', 'actions.js', 'sort.js', 'data/maps.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+const FILES = ['./', 'style.css', 'app.js', 'table.js', 'dev.js', 'review.js', 'actions.js', 'sort.js', 'library.js', 'data/maps.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 
 self.addEventListener('install', e => {
   self.skipWaiting()

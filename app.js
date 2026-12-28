@@ -167,7 +167,11 @@ function pick(n) {
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
   $('i-f').replaceChildren(...Object.entries(sel.facts || {}).flatMap(([name, value]) => [el('dt', {textContent: name}), el('dd', {textContent: shown(value)})]))
   const card = sel
-  $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).map(([label, url]) => el('a', {href: url, target: '_blank', rel: 'noopener', textContent: label})),
+  let part = ''
+  $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).flatMap(([label, url, under = '']) => {
+    const head = under && under !== part ? [el('h4', {textContent: under})] : []; part = under
+    return [...head, el('a', {href: url, target: '_blank', rel: 'noopener', textContent: label})]
+  }),
     ...card.repo ? [el('button', {type: 'button', className: 'main', textContent: 'Check this repository', onclick: () => help(card.repo)})] : [],
     ...card.findings ? [el('button', {type: 'button', className: 'main', textContent: 'Copy prompt for AI', onclick: () => { steps(); copy(prompt(set.name, card.findings)) }})] : [])
   const list = (title, items) => items.length ? [el('h4', {textContent: title}), ...items.map(m => el('button', {type: 'button', className: 'k' + m.tint, textContent: m.name, onclick: () => { if (!m.show) reset(); pick(m) }}))] : []
@@ -233,12 +237,12 @@ $('dock').addEventListener('scroll', wire)
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
 const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textContent = text; $('ask-state').classList.toggle('bad', bad) }
 const PLAN = {
-  '': ['Check', ''], repo: ['Check repository', 'Reads the public code from GitHub. Package names go to OSV, the public list of security holes.'],
+  '': ['Check', ''], repo: ['Check repository', 'Reads the public code from GitHub. Package names go to OSV, the public list of security holes, and its topics to dev.to for articles.'],
   user: ['Check account', 'Reads the public repositories of this account from GitHub. Package names go to OSV, the public list of security holes.'],
   compare: ['Compare', 'Reads the public code of each from GitHub. Package names go to OSV, the public list of security holes.'],
   code: ['Check code', 'Your code stays in this browser. Nothing is sent.'],
   error: ['Find solutions', 'Sends only the error message to Stack Overflow and GitHub, without paths and addresses.'],
-  find: ['Find repositories', 'Sends these words to GitHub.'],
+  find: ['Find repositories', 'Sends these words to GitHub and dev.to.'],
 }
 let busy = 0
 const kind = () => paste.value.trim() ? $('as').value || guess(paste.value).kind : ''

@@ -123,7 +123,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0 0}dt{c
 #file{position:absolute;width:1px;height:1px;opacity:0}
 .tries{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;color:var(--mute)}.tries button{padding:4px 0;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .as{display:flex;align-items:center;gap:10px;color:var(--mute);white-space:nowrap}.as select{color:var(--text)}
-#i-o{display:grid;gap:6px;justify-items:start;margin-top:12px}#i-o a{overflow-wrap:anywhere}#i-d{overflow-wrap:anywhere}
+#i-o{display:grid;gap:6px;justify-items:start;margin-top:12px}#i-o h4{margin:8px 0 0;font-weight:400;color:var(--mute)}#i-o a{overflow-wrap:anywhere}#i-d{overflow-wrap:anywhere}
 .step{display:grid;grid-template-columns:210px 1fr;gap:6px 16px;align-items:center}.step p{color:var(--mute)}
 .bar #more{flex:none;white-space:nowrap;color:var(--text);border:1px solid var(--line);padding:0 10px}
 .quiet{color:var(--mute)}

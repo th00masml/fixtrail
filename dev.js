@@ -1,6 +1,7 @@
 // Asks GitHub, Stack Overflow and OSV, and lays the answer out as a map. No key and no server of our own.
 import {AREAS, added, guess, pasted, project, review, searchable, sources, isTest} from './review.js'
 import {ready} from './actions.js'
+import {DULL, FACTS, help, ideas, manual} from './library.js'
 
 const READ = 24
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`, people = n => n === 1 ? '1 person' : `${n} people`, repos = n => n === 1 ? '1 repository' : `${n} repositories`
@@ -9,9 +10,9 @@ const plain = html => html.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/
 const tidy = markdown => markdown.replace(/<!--[\s\S]*?-->|<\/?\w+[^>\n]*>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*(?:```.*|#+ )/gm, '').replace(/\*\*|`/g, '').replace(/\n{3,}/g, '\n\n').trim()
 
 async function ask(url, options) {
-  const host = new URL(url).hostname, who = host.includes('stackexchange') ? 'Stack Overflow' : host.includes('osv') ? 'OSV' : 'GitHub'
+  const host = new URL(url).hostname, who = host.includes('stackexchange') ? 'Stack Overflow' : host.includes('osv') ? 'OSV' : host === 'dev.to' ? 'dev.to' : 'GitHub'
   let answer
-  const once = () => fetch(url, {signal: AbortSignal.timeout(60000), ...options})
+  const once = () => fetch(url, {signal: AbortSignal.timeout(host === 'dev.to' ? 8000 : 60000), ...options})
   // A dropped connection is often gone a moment later, so try once more before giving up.
   try { answer = await once().catch(error => { if (error.name === 'TimeoutError') throw error; return once() }) } catch (error) {
     if (error.name === 'TimeoutError') throw new Error(`${who} took more than a minute. Try again, or paste only the code you want to check.`)
@@ -31,6 +32,35 @@ const search = (what, q, more = '') => github(`search/${what}?q=${encodeURICompo
 // Extra information: when it fails, the rest of the answer is still worth showing.
 const extra = (promise, missing, what) => promise.catch(() => { missing.push(what); return null })
 
+// Well-liked articles of the last year on dev.to, by tag.
+const tagged = t => t.toLowerCase().replace(/[^a-z0-9]/g, '')
+const PAUSE = 1200
+async function articles(tags, missing = []) {
+  // One at a time, because dev.to turns away several at once.
+  const lists = [], wanted = [...new Set(tags.map(tagged))].filter(Boolean).slice(0, 3)
+  let failed
+  for (const t of wanted) {
+    const ask = () => json(`https://dev.to/api/articles?tag=${t}&top=365&per_page=5`)
+    try { lists.push(await ask().catch(() => new Promise(done => setTimeout(done, PAUSE)).then(ask))) } catch (e) { failed = e }
+  }
+  if (failed && !lists.length) throw failed
+  if (failed) missing.push('some articles')
+  return [...new Map(lists.flat().filter(a => a.positive_reactions_count >= 10).map(a => [a.id, a])).values()].sort((a, b) => b.positive_reactions_count - a.positive_reactions_count).slice(0, 5)
+}
+const article = a => [a.title, `${a.description || ''}\n\nBy ${a.user?.name || 'an author on dev.to'}, ${a.reading_time_minutes} min to read. It was picked by its topic and its likes, not checked.`.trim()]
+const articleCard = a => ({links: [['Read the article', a.url]], facts: {Likes: a.positive_reactions_count, 'Last change': a.published_at.slice(0, 10)}})
+const REPO_FACTS = [{name: 'Stars'}, {name: 'Last change'}, {name: 'Licence', group: true}, {name: 'Likes'}]
+// Files and reading take over the urgency and effort of what they are linked to: the most urgent, the quickest.
+function spread(set) {
+  for (const {name, order} of FACTS) {
+    const given = new Map(set.items.filter(i => i.facts?.[name]).map(i => [i.id, order.indexOf(i.facts[name])]))
+    for (const i of set.items) if (!given.has(i.id)) {
+      const near = [...i.from, ...set.items.filter(o => o.from.includes(i.id)).map(o => o.id)].filter(id => given.has(id)).map(id => given.get(id))
+      if (near.length) (i.facts ||= {})[name] = order[Math.min(...near)]
+    }
+  }
+}
+
 // Collects cards. The same name twice is one card with both sets of links.
 function board(name, about, kinds, areas = []) {
   const set = {name, about, kinds: kinds.map(([name, about]) => ({name, about})), areas: areas.map(name => ({name, about: ''})), items: []}
@@ -49,15 +79,17 @@ const CHECK = [['Where', 'Files and places that were read'], ['Found', 'What sta
 
 // Findings become chains: where, what, the step, and the place to go.
 function lay(b, findings, link, base) {
-  b.set.findings = findings
+  b.set.findings = findings; b.set.facts = [...FACTS, {name: 'Places'}]
   for (const f of findings) {
+    const {facts, links} = help(f), only = articles => links.filter(l => (l[2] === 'Articles') === articles)
     const files = [...new Set(f.places.map(p => p.path))]
     const where = files.length ? files.slice(0, 3).map(path => b.add(0, f.area, path, plural(f.places.filter(p => p.path === path).length, 'place') + ' to look at here.', [], {links: link ? [['Open the file', link({path})]] : []})) : base ? [b.add(0, 'Project', base[0], base[1], [], {links: base[2]})] : []
     const spots = f.places.slice(0, 8), more = f.places.length - spots.length, label = p => p.path + (p.line ? `, line ${p.line}` : '')
     const list = spots.length ? `\n\n${link ? '' : spots.map(label).join('\n')}${more > 0 ? `${link ? '' : '\n'}And ${more} more.` : ''}`.trimEnd() : ''
-    const found = b.add(1, f.area, f.found, f.why + list, where, {links: [...(f.links || []), ...(link ? spots.map(p => [label(p), link(p)]) : [])], findings: [f]})
-    b.add(3, f.area, f.read[0], 'A good place to read more.', [b.add(2, f.area, f.fix, f.how, [found], {links: f.make ? [f.make] : [], findings: [f]})], {links: [['Open the page', f.read[1]]]})
+    const found = b.add(1, f.area, f.found, f.why + list, where, {links: [...(f.links || []), ...(link ? spots.map(p => [label(p), link(p)]) : [])], findings: [f], facts: {...facts, ...f.places.length ? {Places: f.places.length} : {}}})
+    b.add(3, f.area, f.read[0], 'A good place to read more.', [b.add(2, f.area, f.fix, f.how, [found], {links: [...f.make ? [f.make] : [], ...only(false)], findings: [f], facts})], {links: [['Open the page', f.read[1]], ...only(true)], facts})
   }
+  spread(b.set)
 }
 const RULES_ONLY = 'Fixed rules, not a person: check each finding yourself, and expect some to be missed.'
 
@@ -99,7 +131,7 @@ async function holes(lock, needs) {
 }
 
 const describe = r => [r.description, `${r.stargazers_count.toLocaleString('en')} stars. Last change ${r.pushed_at.slice(0, 10)}. ${r.license?.spdx_id && r.license.spdx_id !== 'NOASSERTION' ? `Licence: ${r.license.spdx_id}.` : 'No clear licence, so ask before you reuse it.'}`].filter(Boolean).join('\n\n')
-const repoCard = r => ({links: [['Open on GitHub', r.html_url]], repo: r.full_name})
+const repoCard = r => ({links: [['Open on GitHub', r.html_url]], repo: r.full_name, facts: {Stars: r.stargazers_count, 'Last change': r.pushed_at.slice(0, 10), Licence: r.license?.spdx_id && r.license.spdx_id !== 'NOASSERTION' ? r.license.spdx_id : 'Not clear'}})
 
 // Reads one repository: its largest code files, what surrounds them, and its packages.
 async function inspect(repo, limit, missing) {
@@ -117,17 +149,26 @@ async function inspect(repo, limit, missing) {
     places: [{path: lock ? 'package-lock.json' : 'requirements.txt'}], links: packages.bad.slice(0, 8).map(p => [p.package.name, `https://osv.dev/list?q=${encodeURIComponent(p.package.name)}&ecosystem=${p.package.ecosystem}`])})
   findings.sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area))
   for (const f of findings) f.make = ready(f.found, {repo, tree, pkg})
-  return {findings, files, own, truncated, blob, total: base.total, passed: base.total - base.found.length, ok: base.ok}
+  return {tree, pkg, findings, files, own, truncated, blob, total: base.total, passed: base.total - base.found.length, ok: base.ok}
+}
+
+// Projects in the same field. Two shared topics fit best; when few projects have both, one has to do.
+const telling = repo => (repo.topics || []).filter(t => !DULL.test(t))
+async function alikes(repo) {
+  const topics = telling(repo).slice(0, 2).map(t => 'topic:' + t), words = topics.length ? topics : keywords(repo.description || repo.name).slice(0, 3), language = !topics.length && repo.language ? ` language:"${repo.language}"` : ''
+  const look = async n => (await search('repositories', `${words.slice(0, n).join(' ')}${language} archived:false`, '&sort=stars&per_page=30')).items.filter(r => r.full_name !== repo.full_name && r.stargazers_count >= 10)
+  const close = await look(3); if (close.length >= 10 || words.length < 2) return close
+  return [...new Map([...close, ...await look(topics.length ? 1 : 2)].map(r => [r.full_name, r])).values()].slice(0, 30)
 }
 
 async function checkRepo(at) {
   if (at.pull) return checkPull(at)
   const repo = await github(`repos/${at.owner}/${at.name}`), full = repo.full_name, missing = []
   if (!repo.size) throw new Error('This repository is empty.')
-  const words = repo.topics?.length ? repo.topics.slice(0, 2).map(t => 'topic:' + t).join(' ') : [...keywords(repo.description || repo.name).slice(0, 3), repo.language ? `language:"${repo.language}"` : ''].join(' ')
-  const [{findings, files, own, truncated, blob, total, passed}, wanted, similar] = await Promise.all([inspect(repo, READ, missing),
+  const [{tree, pkg, findings, files, own, truncated, blob, total, passed}, wanted, similar, posts] = await Promise.all([inspect(repo, READ, missing),
     repo.has_issues && repo.open_issues_count ? extra(search('issues', `repo:${full} is:issue is:open sort:reactions-+1-desc`, '&per_page=3'), missing, 'open requests') : null,
-    extra(search('repositories', `${words} archived:false`, '&sort=stars&per_page=6'), missing, 'similar projects'),
+    extra(alikes(repo), missing, 'similar projects'),
+    extra(articles([...telling(repo).slice(0, 2), repo.language || ''], missing), missing, 'articles'),
   ])
   const b = board(full, '', CHECK, AREAS), home = ['Project page', describe(repo), [['Open on GitHub', repo.html_url]]]
   lay(b, findings, blob, home)
@@ -139,13 +180,22 @@ async function checkRepo(at) {
     const asks = supported.map(i => b.add(1, 'Growth', i.title, `Supported by ${people(i.reactions['+1'])}. ${plural(i.comments, 'comment')}.`, [from], {links: [['Open the request', i.html_url]]}))
     b.add(3, 'Growth', 'Most wanted requests', 'All open requests, the most supported first.', [b.add(2, 'Growth', 'Build what people ask for', 'Start with the request that has the most support, and say in it that you are working on it.', asks)], {links: [['Open the list', `${repo.html_url}/issues?q=${encodeURIComponent('is:issue is:open sort:reactions-+1-desc')}`]]})
   }
-  const others = (similar?.items || []).filter(r => r.full_name !== full && r.stargazers_count >= 10).slice(0, 4)
+  const alike = similar || [], others = alike.slice(0, 4), page = () => b.add(0, 'Project', ...home.slice(0, 2), [], {links: home[2]})
+  const {steps, offers} = ideas({repo, tree, pkg, similar: alike})
+  for (const s of steps) {
+    const make = ready(s.title, {repo, tree, pkg}), task = {area: 'Extensions', found: 'Possible extension: ' + s.title, why: s.text, how: s.text, places: []}
+    b.add(3, 'Extensions', s.link[0], 'How to do it.', [b.add(2, 'Extensions', s.title, s.text, [page()], {links: make ? [make] : [], findings: [task], facts: {Urgency: 'Later', Effort: s.effort}})], {links: [['Open the page', s.link[1]]]})
+  }
+  const seen = offers.map(o => b.add(1, 'Extensions', `Idea: ${o.topic}`, `${o.repos.length} of ${o.of} similar projects name this among their topics, and this one does not. It is a hint, not advice: it may point to a feature, or to something this project works with.`, [page()], {links: [...o.repos.slice(0, 5).map(r => [r.full_name, r.html_url]), ['All projects with this topic', 'https://github.com/topics/' + encodeURIComponent(o.topic)]]}))
+  if (seen.length) b.add(2, 'Extensions', 'Look for an idea in similar projects', 'Open two of them and see what they do with it. Choose what your users would notice most, and try a small version first.', seen, {facts: {Urgency: 'Later', Effort: 'Longer'}})
+  if (posts?.length) { const step = b.add(2, 'Articles', 'Read about the field', 'What others learned with the same tools and topics.', [page()]); for (const a of posts) b.add(3, 'Articles', ...article(a), [step], articleCard(a)) }
   if (others.length) {
-    const step = b.add(2, 'Growth', 'Compare with similar projects', 'Look at what they offer that this one does not, how they explain it, and what their users ask for.', [b.add(0, 'Project', ...home.slice(0, 2), [], {links: home[2]})])
+    const step = b.add(2, 'Growth', 'Compare with similar projects', 'Look at what they offer that this one does not, how they explain it, and what their users ask for.', [page()])
     for (const r of others) b.add(3, 'Growth', r.full_name, describe(r), [step], repoCard(r))
   }
+  b.set.facts.push(...REPO_FACTS); spread(b.set)
   b.set.about = `Read ${files.length} of ${plural(own.length, 'code file')}${own.length > READ ? ', the largest ones' : ''}. ${passed} of ${total} project checks passed. ${missing.length ? `Could not check: ${short(missing.join(', '), 80)}. ` : ''}${truncated ? 'The file list was too long to read whole. ' : ''}${RULES_ONLY}`
-  b.set.whole = !missing.length
+  b.set.whole = missing.every(m => /articles$/.test(m))
   b.set.score = {full, passed, total}
   b.set.share = `check/${full}`
   return b.set
@@ -165,12 +215,12 @@ async function checkUser(user) {
     for (const f of r.findings) shared.set(f.found, [...(shared.get(f.found) || []), {...f, id, repo: r.repo, link: f.places.length ? r.blob(f.places[0]) : r.repo.html_url}])
   }
   for (const [found, cases] of [...shared].sort((a, b) => b[1].length - a[1].length)) {
-    const [f] = cases, same = cases.every(c => c.why === f.why)
-    const what = b.add(1, f.area, found, `In ${cases.length} of ${repos(read.length)}.\n\n${same ? f.why : cases.map(c => `${c.repo.name}: ${c.why}`).join('\n\n')}`, cases.map(c => c.id), {links: cases.map(c => [c.repo.name, c.link]), findings: cases})
-    b.add(2, f.area, f.fix, f.how, [what], {links: [...cases.filter(c => c.make).map(c => [`${c.repo.name}: ${c.make[0]}`, c.make[1]]), [f.read[0], f.read[1]]], findings: cases})
+    const [f] = cases, {facts, links} = help(f), same = cases.every(c => c.why === f.why)
+    const what = b.add(1, f.area, found, `In ${cases.length} of ${repos(read.length)}.\n\n${same ? f.why : cases.map(c => `${c.repo.name}: ${c.why}`).join('\n\n')}`, cases.map(c => c.id), {links: cases.map(c => [c.repo.name, c.link]), findings: cases, facts: {...facts, Repositories: cases.length}})
+    b.add(2, f.area, f.fix, f.how, [what], {links: [...cases.filter(c => c.make).map(c => [`${c.repo.name}: ${c.make[0]}`, c.make[1]]), [f.read[0], f.read[1], 'Articles'], ...links], findings: cases, facts})
   }
   const left = [live.length > picked.length && `${live.length - picked.length} older ones not read`, all.length > live.length && `${all.length - live.length} skipped as copies, archived or empty`].filter(Boolean)
-  b.set.findings = [...shared.values()].flat()
+  b.set.findings = [...shared.values()].flat(); b.set.facts = [...FACTS, {name: 'Repositories'}, ...REPO_FACTS.slice(0, 3)]; spread(b.set)
   const stopped = done.find(d => d.reason)
   b.set.about = `${stopped ? `${repos(picked.length - read.length)} could not be read. ${stopped.reason.message} ` : ''}Read ${repos(read.length)}, up to ${FEW} files in each${left.length ? ` (${left.join(', ')})` : ''}. Click one and check it for more. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}${RULES_ONLY}`
   b.set.whole = !missing.length && !stopped
@@ -208,6 +258,7 @@ async function compare(list) {
   }
   sign(2, 'Well kept', 'Little or no README', 'Expect to read the code to find out how it works.', r => has('No README', r) || has('The README is very short', r))
   b.set.about = `${read.map(r => { const [, good, bad] = count.get(r) || [0, 0, 0]; return `${r.repo.name}: ${plural(good, 'good sign')}, ${plural(bad, 'warning')}` }).join('. ')}. The signs do not weigh the same, so click them before you choose. ${missing.length ? `${plural(missing.length, 'file')} could not be read. ` : ''}`.trim()
+  b.set.facts = REPO_FACTS.slice(0, 3)
   b.set.share = 'compare/' + found.map(r => r.full_name).join('/')
   return b.set
 }
@@ -224,10 +275,12 @@ async function find(text) {
   let {items} = await look(words.join(' ')), wide = false
   if (items.length < 3 && words.length > 1) { wide = true; const more = (await look(words.slice(0, 5).join(' OR '))).items; items = [...items, ...more.filter(r => !items.some(i => i.id === r.id))].slice(0, 12) }
   if (!items.length) throw new Error('No repositories found. Try fewer or more common words, in English.')
-  const b = board('Repositories: ' + words.join(' '), `${wide ? 'Few projects match every word, so some match only part of them. ' : ''}Click one to see what it is, then check it before you use it.`, [['Topic', 'What the projects share'], ['Repository', 'Best matches from GitHub']], ['Topics'])
+  const b = board('Repositories: ' + words.join(' '), `${wide ? 'Few projects match every word, so some match only part of them. ' : ''}Click one to see what it is, then check it before you use it.`, [['Topic', 'What the projects share'], ['Article', 'To read before you choose'], ['Repository', 'Best matches from GitHub']], ['Topics'])
   const count = new Map(); for (const r of items) for (const t of r.topics || []) count.set(t, (count.get(t) || 0) + 1)
   const topics = new Map([...count].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, n]) => [t, b.add(0, 'Topics', t, `${n} of these projects have this topic.`, [], {links: [['See the topic on GitHub', 'https://github.com/topics/' + encodeURIComponent(t)]]})]))
-  for (const r of items) b.add(1, r.language || 'Other', r.full_name, describe(r), (r.topics || []).filter(t => topics.has(t)).map(t => topics.get(t)), repoCard(r))
+  for (const a of await extra(articles(words.slice(0, 3)), [], '') || []) b.add(1, 'Articles', ...article(a), [], articleCard(a))
+  b.set.facts = REPO_FACTS
+  for (const r of items) b.add(2, r.language || 'Other', r.full_name, describe(r), (r.topics || []).filter(t => topics.has(t)).map(t => topics.get(t)), repoCard(r))
   return b.set
 }
 
@@ -238,16 +291,17 @@ async function solve(text) {
   const words = searchable(text), missing = []
   if (!words) throw new Error('Paste the line that says what went wrong.')
   const b = board(short(words, 45), '', [['Your error', 'The words that were searched for'], ['Same problem', 'Others who met it'], ['What helped', 'Answers that others confirmed']], ['Your error', 'Stack Overflow', 'GitHub'])
-  const me = b.add(0, 'Your error', words, 'Only these words were sent. Paths, addresses and long codes were taken out.', [], {links: [['Search the web', 'https://duckduckgo.com/?q=' + encodeURIComponent(words)]]})
+  const me = b.add(0, 'Your error', words, 'Only these words were sent. Paths, addresses and long codes were taken out.', [], {links: [['The web', 'https://duckduckgo.com/?q='], ['Stack Overflow', 'https://stackoverflow.com/search?q='], ['GitHub issues', 'https://github.com/search?type=issues&q='], ['GitHub discussions', 'https://github.com/search?type=discussions&q='], ['Articles on dev.to', 'https://dev.to/search?q=']].map(([label, url]) => [label, url + encodeURIComponent(words), 'Search for it in'])})
+  for (const m of manual(text)) b.add(2, 'Documentation', m.title, m.text, [me], {links: [['Open the page', m.url]]})
   const overflow = async () => {
     const {items} = await json(`${SO}search/advanced?order=desc&sort=relevance&answers=1&site=stackoverflow&pagesize=30&q=${encodeURIComponent(words)}`)
     const best = items.sort((a, b) => b.score - a.score).slice(0, 5)
     if (!best.length) return
     const {items: answers} = await json(`${SO}questions/${best.map(q => q.question_id).join(';')}/answers?order=desc&sort=votes&site=stackoverflow&pagesize=60&filter=${encodeURIComponent(BODY)}`)
     for (const q of best) {
-      const same = b.add(1, 'Stack Overflow', plain(q.title), `${plural(q.score, 'vote')}. Tags: ${q.tags.join(', ')}.`, [me], {links: [['Open the question', q.link]]})
       const a = answers.filter(a => a.question_id === q.question_id).sort((a, b) => b.score - a.score || b.is_accepted - a.is_accepted)[0]
-      if (a) answer('Stack Overflow', tidy(plain(a.body_markdown)), `${plural(a.score, 'vote')}${a.is_accepted ? ', accepted by the person who asked' : ''}.`, same, a.link)
+      const same = b.add(1, 'Stack Overflow', plain(q.title), `${plural(q.score, 'vote')}. Tags: ${q.tags.join(', ')}.`, [me], {links: [['Open the question', q.link]], facts: {Votes: q.score, Asked: new Date(q.creation_date * 1000).toISOString().slice(0, 10), Answered: a?.is_accepted ? 'Accepted' : 'Not accepted'}})
+      if (a) answer('Stack Overflow', tidy(plain(a.body_markdown)), `${plural(a.score, 'vote')}${a.is_accepted ? ', accepted by the person who asked' : ''}.`, same, a.link, {Votes: a.score, Answered: a.is_accepted ? 'Accepted' : 'Not accepted'})
     }
   }
   const issues = async () => {
@@ -255,16 +309,17 @@ async function solve(text) {
     let {items} = await look(9); if (!items.length && words.split(' ').length > 5) ({items} = await look(5))
     await Promise.all(items.map(async i => {
       const where = i.repository_url.split('/').slice(-2).join('/')
-      const same = b.add(1, 'GitHub', i.title, `Reported in ${where} and closed as done. ${plural(i.comments, 'comment')}.`, [me], {links: [['Open the report', i.html_url]]})
+      const same = b.add(1, 'GitHub', i.title, `Reported in ${where} and closed as done. ${plural(i.comments, 'comment')}.`, [me], {links: [['Open the report', i.html_url]], facts: {Asked: i.created_at.slice(0, 10)}})
       if (!i.comments) return
       const said = await extra(github(`repos/${where}/issues/${i.number}/comments?per_page=100`), missing, 'some comments')
       const a = said?.filter(c => c.user?.type !== 'Bot').map(c => ({...c, up: c.reactions?.['+1'] || 0, team: /OWNER|MEMBER|COLLABORATOR/.test(c.author_association)})).sort((a, b) => b.up - a.up || b.team - a.team)[0]
-      if (a && (a.up || a.team)) answer('GitHub', tidy(a.body), `${a.up ? `Marked as useful by ${people(a.up)}` : 'Written by the project team'}.`, same, a.html_url)
+      if (a && (a.up || a.team)) answer('GitHub', tidy(a.body), `${a.up ? `Marked as useful by ${people(a.up)}` : 'Written by the project team'}.`, same, a.html_url, {Votes: a.up})
     }))
   }
-  const answer = (area, body, note, from, url) => body && b.add(2, area, short(headline(body), 80), `${note}\n\n${short(body, 700)}`, [from], {links: [['Open the whole answer', url]]})
+  const answer = (area, body, note, from, url, facts) => body && b.add(2, area, short(headline(body), 80), `${note}\n\n${short(body, 700)}`, [from], {facts, links: [['Open the whole answer', url]]})
   const failed = (await Promise.allSettled([overflow(), issues()])).filter(r => r.status === 'rejected')
   if (failed.length === 2) throw failed[0].reason
+  b.set.facts = [{name: 'Votes'}, {name: 'Asked'}, {name: 'Answered', order: ['Accepted', 'Not accepted'], group: true}]
   if (b.set.items.length === 1) throw new Error(`Nobody seems to have reported "${words}". Paste only the error message, without names from your own code.`)
   b.set.about = `${failed.length ? failed[0].reason.message + ' ' : ''}Check that a case matches yours, including the version, before you copy its answer.`
   return b.set

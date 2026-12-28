@@ -25,6 +25,11 @@ export function ready(found, {repo, tree, pkg}) {
   if (found === 'No licence') return open('LICENSE', '', 'Choose a licence on GitHub')
   if (found === 'No README') return open('README.md', `${title}\n## Start\n\n\`\`\`\n${start}\n\`\`\`\n\n## Example\n\nShow one thing it can do.\n`)
   if (found === 'No guide for contributors') return open('CONTRIBUTING.md', `# How to help\n\n1. Open an issue first for anything larger than a small fix.\n2. Copy the repository and make one change per pull request.\n3. Add a test for the change and run all tests.\n4. Say in the pull request what changes and why.\n`)
+  if (found === 'Update packages automatically') {
+    const kinds = [['npm', 'package.json'], ['pip', 'requirements.txt', 'pyproject.toml', 'setup.py'], ['gomod', 'go.mod'], ['cargo', 'Cargo.toml']].filter(([, ...f]) => f.some(has)).map(([k]) => k)
+    if (tree.some(f => f.path.startsWith('.github/workflows/'))) kinds.push('github-actions')
+    return open('.github/dependabot.yml', `version: 2\nupdates:\n${kinds.map(k => `  - package-ecosystem: ${k}\n    directory: /\n    schedule:\n      interval: monthly\n`).join('')}`, 'Create the Dependabot file on GitHub')
+  }
   if (found === 'No automatic checks' && tree.some(f => isTest(f.path) || /_test\.go$/.test(f.path))) {
     const run = steps(family, has, pkg)
     if (run) return open('.github/workflows/test.yml', `name: Tests\non: [push, pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n${run.map(s => `      - ${s}\n`).join('')}`, 'Create the test workflow on GitHub')

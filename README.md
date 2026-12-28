@@ -13,16 +13,32 @@ Paste one of these into the box at the top, or click an example below it. The pa
 | You paste | You get |
 |---|---|
 | `@name` of a GitHub account | Its public repositories beside the problems they share, so you see which fix helps the most of them |
-| A repository, such as `github.com/expressjs/express` | A code review, project checks, packages with known security holes, the most wanted requests and similar projects |
+| A repository, such as `github.com/expressjs/express` | A code review, project checks, packages with known security holes, the most wanted requests, ideas for extensions, articles and similar projects |
 | Two or three repositories, such as `expressjs/express fastify/fastify` | Good signs and warnings side by side. What they share is one card, so the differences stand out |
 | A pull request link | A review of the added lines, plus its size, tests and description |
 | Code or a diff | The same code review, done in your browser |
-| An error message | People who had the same error, each linked to the answer that helped |
-| A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click |
+| An error message | What the official manual says, people who had the same error, the answers that helped, and ready searches in five places |
+| A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click. Articles on the topic come with them |
+
+## Sort and group
+
+Under **Arrange**, group the cards by area, kind or number of links, and sort them by links, name or the order added. Each map adds its own ways:
+
+| Map | Also sort by |
+|---|---|
+| Code review | Urgency, effort, number of places, and for a repository stars, last change, licence and likes |
+| Account | Urgency, effort, number of repositories, stars, last change and licence |
+| Error | Votes, date asked, accepted answer |
+| Search | Stars, last change, licence and likes |
+| Your own table | Any extra column, such as Priority, Date or Hours |
+
+Urgency, effort, licence, accepted answer and columns with a few repeated words can also group the cards. **Reverse order** turns any sorting around. Urgency follows the kind of problem and effort is a rough guess, so neither knows your project.
 
 ## From a finding to a fix
 
-- **Missing files, ready to commit.** Click a step such as "Add a .gitignore" and open GitHub with the file filled in: `.gitignore`, README, contributor guide or a test workflow. You read it and press Commit there. The workflow is offered only for JavaScript, Python and Go projects that already have tests.
+- **Solutions, articles and tools.** A step links to answers on Stack Overflow and to tools that find or fix the problem, and the card after it to articles that explain it. This list was picked by hand and every address was checked on 28 December 2026.
+- **Ideas for extensions.** Some follow from the files, such as a live version, type definitions, a container or automatic updates. Others are topics that similar projects name and yours does not. Those are hints, not advice.
+- **Missing files, ready to commit.** Click a step such as "Add a .gitignore" and open GitHub with the file filled in: `.gitignore`, README, contributor guide, automatic package updates or a test workflow. You read it and press Commit there. The workflow is offered only for JavaScript, Python and Go projects that already have tests.
 - **Prompt for AI.** Copies the problems with their places, for Claude, Cursor, Copilot or another assistant. It asks the assistant to confirm each problem before changing anything.
 - **Changes since last time.** Check the same repository or account again and see what is gone and what is new.
 - **Badge.** Copies a README badge with the number of project checks passed. It shows the month it was made and does not update itself, but it links to a fresh check.
@@ -40,16 +56,16 @@ It looks for about twenty well-known mistakes, such as keys in the code, queries
 - In a repository it reads the 24 largest code files and says how many there are. For an account it reads the 12 repositories changed last, six files in each, and leaves out forks, archived and empty ones.
 - Packages are checked when `package-lock.json` or `requirements.txt` gives exact versions.
 - Private repositories cannot be read. Paste their code instead.
-- GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two of each, an account check up to 13 requests, a comparison two for each repository.
+- GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two requests and up to three searches, an account check up to 13 requests, a comparison two for each repository.
 
 ## What leaves your browser
 
 | You use | What is sent |
 |---|---|
 | Pasted code, your own table | Nothing |
-| An account, repository or pull request | Its name to GitHub, and package names with versions to [OSV](https://osv.dev) |
+| An account, repository or pull request | Its name to GitHub, and package names with versions to [OSV](https://osv.dev). For a single repository, also up to two of its topics and its language to [dev.to](https://dev.to), for articles |
 | An error | One line of the message to Stack Overflow and GitHub. Paths, addresses, e-mails and long codes are removed first, but look it over if it may hold something private |
-| A search | Your words to GitHub |
+| A search | Your words to GitHub, and up to three of them to dev.to |
 
 The names of the problems found in the last 50 checks are kept in your browser, so the next check can be compared. A badge loads its picture from shields.io.
 
@@ -63,7 +79,7 @@ Press **Use your own data**, then paste cells from a spreadsheet or open a CSV f
 | Different package versions | Cause | Release | Works here, fails in the build | No lock file | |
 | Commit the lock file | Fix | Release | Different package versions | | https://docs.npmjs.com |
 
-Only **Name** is needed. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser.
+Only **Name** is needed. Any other column with a heading becomes something to sort by. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser.
 
 The four sample maps use invented data: a bug log, a product team, an online shop and a learning plan.
 
@@ -76,7 +92,9 @@ Put a CSV file in `data/` and add its name to [data/maps.json](data/maps.json). 
 Plain HTML, CSS and JavaScript, with no dependencies, no build step and no server.
 
 - [review.js](review.js) holds the rules and works out what was pasted. A new rule is one entry in a list.
-- [dev.js](dev.js) asks GitHub, Stack Overflow and OSV, and turns the answers into a map.
+- [dev.js](dev.js) asks GitHub, Stack Overflow, OSV and dev.to, and turns the answers into a map.
+- [library.js](library.js) holds the solutions, articles and tools for each finding, the manuals for errors, and the rules for extension ideas.
+- [sort.js](sort.js) puts cards in order and in groups.
 - [actions.js](actions.js) makes the files, the prompt, the badge and the comparison with the last check.
 - [table.js](table.js) reads and writes tables.
 - [app.js](app.js) lays out the cards, using the number of frames per row that gives the largest text.
