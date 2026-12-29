@@ -15,83 +15,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="guide.css">
-<script src="guide.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main id="guide" lang="pl">
-  <h1>Od błędu do zabezpieczenia: jak prowadzić dziennik błędów</h1>
-  <p class="lede">Po lekturze zapiszesz błąd tak, żeby dało się dojść od komunikatu do przyczyny, naprawy i zabezpieczenia przed powrotem.</p>
-  <p>Poradnik jest dla programistów, którzy nie chcą drugi raz naprawiać tego samego. Przykłady pochodzą z <a href="#bugs/">przykładowej mapy błędów</a> i są zmyślone. Pokazują sposób zapisu, więc nie traktuj podanych czasów jako wyników pomiarów.</p>
-
-  <h2>1. Zapisz błąd dosłownie</h2>
-  <p>Skopiuj pełny komunikat i dopisz jednym zdaniem, co zobaczył użytkownik. Dodaj priorytet, liczbę straconych godzin i datę pierwszego wystąpienia. Przyczyny jeszcze nie zgaduj: w kroku 2 dostanie osobny wpis.</p>
-  <h3>Przykład</h3>
-  <dl>
-    <div><dt>Komunikat</dt><dd><code>TypeError: Cannot read properties of undefined (reading 'map')</code></dd></div>
-    <div><dt>Objaw</dt><dd>Lista produktów jest pusta przy pierwszym wczytaniu</dd></div>
-    <div><dt>Priorytet</dt><dd>Wysoki</dd></div>
-    <div><dt>Stracone godziny</dt><dd>3</dd></div>
-    <div><dt>Pierwszy raz</dt><dd>4 marca 2026</dd></div>
-  </dl>
-  <h3>Po czym poznać, że działa</h3>
-  <p><span class="fill">[DO UZUPEŁNIENIA: kryterium kompletnego wpisu]</span></p>
-
-  <h2>2. Znajdź przyczynę</h2>
-  <p>Ustal, dlaczego błąd się pojawił, i zapisz odpowiedź jako osobny wpis połączony z błędem. Opisz mechanizm, który da się zmienić w kodzie albo w konfiguracji. Potem sprawdź, czy ten sam mechanizm wyjaśnia inne błędy w dzienniku.</p>
-  <h3>Przykład</h3>
-  <p>Lista zamówień otwiera się 9 sekund. Program wysyła osobne zapytanie do bazy dla każdego zamówienia, więc lista 200 zamówień to 201 zapytań. Ta sama przyczyna stoi za drugim błędem: w godzinie szczytu baza odrzuca żądania, bo ma za dużo połączeń.</p>
-  <p>Drugi błąd ma też własną przyczynę. Każde żądanie otwiera nowe połączenie, a część nigdy go nie zamyka.</p>
-  <h3>Po czym poznać, że działa</h3>
-  <p>Przyczyna tłumaczy objaw i da się ją sprawdzić. W przykładzie liczba zapytań rośnie razem z liczbą zamówień. <span class="fill">[DO UZUPEŁNIENIA: czym policzyć zapytania do bazy]</span></p>
-
-  <h2>3. Napraw przyczynę</h2>
-  <p>Zmień to, co opisuje wpis z kroku 2, i zapisz naprawę jako kolejne ogniwo. Jeśli błąd ma dwie przyczyny, zapisz dwie naprawy.</p>
-  <h3>Przykład</h3>
-  <p>Program pobiera wszystkie zamówienia jednym zapytaniem. Drugą przyczynę, niezamykane połączenia, usuwa wspólna pula 20 połączeń.</p>
-  <h3>Po czym poznać, że działa</h3>
-  <p>Powtórz pomiar z opisu błędu na tych samych danych. W przykładzie czas otwierania listy spadł z 9 do 0,2 sekundy.</p>
-
-  <h2>4. Dodaj zabezpieczenie</h2>
-  <p>Wybierz test, typ albo stałą kontrolę, która wykryje powrót błędu, i połącz ją z naprawą. Jedno zabezpieczenie może pilnować kilku napraw.</p>
-  <h3>Przykład</h3>
-  <p>Przed wyprzedażą zespół uruchamia test obciążenia: 10 minut przy ruchu dwa razy większym niż zwykle. Test pilnuje obu napraw z kroku 3. Przed błędem z kroku 1 chronią typy odpowiedzi API, bo edytor ostrzega, gdy wartości może brakować.</p>
-  <h3>Po czym poznać, że działa</h3>
-  <p>Po naprawie test obciążenia kończy się wynikiem pozytywnym. <span class="fill">[DO UZUPEŁNIENIA: dopuszczalny czas odpowiedzi i liczba błędów w teście]</span></p>
-
-  <h2>5. Połącz wpisy w mapę</h2>
-  <p>Ułóż wpisy w łańcuch, w którym każdy wskazuje poprzedni. Dzięki temu od zabezpieczenia wrócisz do komunikatu, od którego wszystko się zaczęło.</p>
-  <figure>
-    <ol class="chain">
-      <li><span><b>Błąd</b> Wolna lista zamówień</span><span><b>Błąd</b> Za dużo połączeń</span></li>
-      <li><span><b>Przyczyna</b> Osobne zapytanie na zamówienie</span></li>
-      <li><span><b>Naprawa</b> Jedno zapytanie na całą listę</span></li>
-      <li><span><b>Zabezpieczenie</b> Test obciążenia</span></li>
-    </ol>
-    <figcaption>Dwa błędy mają wspólną przyczynę, więc jedna naprawa pomaga na oba.</figcaption>
-  </figure>
-  <p>Mapę zbudujesz w tym samym narzędziu. Otwórz <a href="#bugs/">mapę przykładów</a>, w części <b lang="en">Map</b> naciśnij <b lang="en">Add yours</b> i zastąp przykład swoją tabelą. Jeden wiersz to jedna karta. W kolumnie <b lang="en">Stands on</b> wpisz nazwę poprzedniej karty, a kilka nazw rozdziel średnikiem. Na końcu naciśnij <b lang="en">Show map</b>.</p>
-  <h3>Przykład</h3>
-  <pre tabindex="0" role="region" aria-label="Przykładowa tabela do wklejenia"><code>Name, Kind, Area, Stands on
-Wolna lista zamówień, Error, Serwer,
-Za dużo połączeń, Error, Serwer,
-Osobne zapytanie na zamówienie, Cause, Serwer, Wolna lista zamówień; Za dużo połączeń
-Jedno zapytanie na całą listę, Fix, Serwer, Osobne zapytanie na zamówienie
-Test obciążenia, Guard, Serwer, Jedno zapytanie na całą listę</code></pre>
-  <p>Nagłówki zostaw po angielsku, bo po nich narzędzie rozpoznaje kolumny. Rodzaj <code>Fix</code> tworzy listę zadań do odhaczenia. Możesz dodać własne kolumny, na przykład priorytet lub datę, i po nich sortować.</p>
-  <h3>Po czym poznać, że działa</h3>
-  <p>Na mapie jest pięć kart. Po kliknięciu testu obciążenia podświetla się cały łańcuch, aż do obu błędów. Jeśli nazwa w <b lang="en">Stands on</b> nie pasuje do żadnej karty, narzędzie poda numer wiersza do poprawy.</p>
-
-  <h2>Najczęstsze błędy</h2>
-  <p>Przed powrotem trzech poniższych błędów chroni <a href="#bugs/27">test wydania w kontenerze</a>. Testy działają wtedy na tym samym obrazie Linuksa, który trafia na produkcję.</p>
-  <h3>Gwiazdka w ustawieniach CORS</h3>
-  <p>Przeglądarka blokuje odpowiedź, gdy API nie wymienia adresu strony. Wpisz jeden dokładny adres zamiast gwiazdki.</p>
-  <h3>Plik blokady poza repozytorium</h3>
-  <p>Testy przechodzą na laptopach, a na serwerze budującym nie, bo wersje pakietów się różnią. Dodaj plik blokady do repozytorium.</p>
-  <h3>Wielkie litery w nazwach plików</h3>
-  <p>Linux traktuje <code>Cart.js</code> i <code>cart.js</code> jako dwa pliki. Import działa w Windows, a psuje się po wydaniu. Zmień nazwy i importy na małe litery w jednej zmianie.</p>
-</main>
 <svg id="wires" aria-hidden="true"></svg>
 <div id="dock">
   <header>
