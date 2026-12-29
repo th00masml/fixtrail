@@ -9,6 +9,11 @@ import {connect, mark as fingerprint, slim, sound} from './db.js'
 import {connectSync} from './sync.js'
 import {badge, prompt, since} from './actions.js'
 
+const GUIDE = '#bugs' // The address of the guide in guide.js. The map with the same name opens at #bugs/.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')
+// The tool waits until someone leaves the guide.
+while (location.hash === GUIDE) await new Promise(leave => addEventListener('hashchange', leave, {once: true}))
+
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 const svg = () => document.createElementNS('http://www.w3.org/2000/svg', 'path')
@@ -104,8 +109,9 @@ function mark(box) {
   save(current, r => { const d = new Set(r.done); d[box.checked ? 'add' : 'delete'](box.value); r.done = [...d] }, {what: `${box.checked ? 'Done' : 'Not done'}: ${box.value}`})
 }
 // Shows a map from the list; every way of changing the map goes through here.
-function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + address()); wire() }
+function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', hash()); wire() }
 const address = () => set.answer ? set.share || '' : dataName()
+const hash = () => { const h = '#' + address(); return h === GUIDE ? h + '/' : h }
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
 let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, frame = 0
@@ -206,7 +212,7 @@ function pick(n) {
   for (const c of N) { c.el.classList.toggle('on', on.has(c)); c.el.classList.toggle('sel', c === sel); c.el.setAttribute('aria-pressed', c === sel) }
   for (const l of L) l.el.setAttribute('class', used.has(l) ? `on k${l.a.tint}` : '')
   $('info').hidden = !sel
-  history.replaceState(null, '', '#' + address() + (sel && !set.answer ? '/' + sel.id : ''))
+  history.replaceState(null, '', sel && !set.answer ? `#${address()}/${sel.id}` : hash())
   if (!sel) return
   $('info').className = `node k${sel.tint}`
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
@@ -288,7 +294,7 @@ for (const p of parts) p.querySelector('legend button').onclick = () => {
   try { localStorage.setItem(FOLD, JSON.stringify(parts.filter(p => p.classList.contains('shut')).map(p => p.dataset.wire))) } catch { /* open again next time */ }
 }
 phone.addEventListener('change', folds); folds()
-addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); fold(form.q.closest('fieldset'), false); wire(); form.q.focus() } })
+addEventListener('keydown', e => { if (e.key === '/' && location.hash !== GUIDE && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); fold(form.q.closest('fieldset'), false); wire(); form.q.focus() } })
 $('dock').addEventListener('scroll', wire)
 
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
@@ -346,7 +352,7 @@ async function take(button, text) {
   try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; setTimeout(() => { button.textContent = was }, 1600) }
   catch { steps(); copy(text) }
 }
-const here = () => address() && dataName() !== OWN ? location.origin + location.pathname + '#' + address() : ''
+const here = () => address() && dataName() !== OWN ? location.origin + location.pathname + hash() : ''
 $('take-list').onclick = e => take(e.target, checklist(set, T, done, here()))
 $('take-link').onclick = e => take(e.target, here())
 function download(text, name, type) {
@@ -495,6 +501,7 @@ async function move() {
   } catch { /* the old data stays where it was */ }
 }
 function visit() {
+  if (location.hash === GUIDE) return
   const share = location.hash.slice(1), [name, id] = share.split('/')
   // A saved check is on screen at once while a fresh one is made.
   if (name === 'check' && id || /^compare\/[^/]+\/[^/]+/.test(share)) { if (!set || maps.has(share)) show(maps.has(share) ? share : maps.has(OWN) ? OWN : undefined); return again(share) }
@@ -512,4 +519,3 @@ try {
 } catch (error) {
   $('none').firstElementChild.textContent = `The data could not be loaded. ${error.message}`; $('all').hidden = true; $('none').hidden = false
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')

@@ -1,0 +1,4 @@
+/* The guide and the tool share one page. Without scripts the guide is what you see. */
+.tool #guide,html:not(.tool) body>:not(#guide){display:none}
+html:not(.tool),html:not(.tool) body{height:auto;overflow:visible;overflow-x:clip}
+html:not(.tool) body{display:block}
