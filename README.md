@@ -10,6 +10,7 @@ Paste a repository, an error or a piece of code. The answer is a map: what was f
 
 - [Check a GitHub account](https://th00masml.github.io/knowledge-map/#check/th00masml): its public repositories beside the problems they share
 - [Review a repository](https://th00masml.github.io/knowledge-map/#check/expressjs/express): checks, security holes in packages, most wanted requests
+- [Follow the guide](https://th00masml.github.io/knowledge-map/#guide), itself a map: six steps from pasted code to a fix you have checked
 - Or open [the page](https://th00masml.github.io/knowledge-map/) and paste code or an error message; the review runs in your browser
 
 ## What you can paste
@@ -125,7 +126,7 @@ Press **Add yours** under **Map**, then paste cells from a spreadsheet or open a
 
 Only **Name** is needed. A kind called Task, Step, Fix or To do makes a list to tick off. Any other column with a heading becomes something to sort by. Kinds run from left to right in the order they first appear, and the last one is highlighted. If something is wrong, the page says which row to fix. The table stays in your browser.
 
-The four sample maps use invented data: a bug log, a product team, an online shop and a learning plan.
+The first map is a guide to the page. The four sample maps use invented data: a bug log, a product team, an online shop and a learning plan.
 
 ## Publish your own copy
 
