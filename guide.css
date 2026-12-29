@@ -1,4 +1,48 @@
+/* Hallmark · genre: editorial · shape: Long Document · theme: brand (the tokens of style.css) · posture: restrained · hero: custom, a document title · nav: none, a text link to the sample map · footer: none, the text ends on its last fact · signature: the chain of one cause behind two errors · copy: verbatim · redesign: full · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, a document keeps the tool's own palette and faces on purpose */
+/* Hallmark · waive 1 · the project declares --sans as a system stack · the guide shares the faces of the tool, so nothing is fetched from another server */
+
 /* The guide and the tool share one page. Without scripts the guide is what you see. */
+:root{
+  --space-xs:8px;--space-sm:12px;--space-md:16px;--space-lg:24px;--space-xl:40px;--space-2xl:64px;
+  --size-code:.9375rem;--size-label:1rem;--size-body:1.0625rem;--size-lede:1.25rem;--size-part:1.5rem;--size-title:clamp(1.75rem,1.4rem + 1.5vw,2.375rem);
+  --measure:55ch;
+}
 .tool #guide,html:not(.tool) body>:not(#guide){display:none}
 html:not(.tool),html:not(.tool) body{height:auto;overflow:visible;overflow-x:clip}
-html:not(.tool) body{display:block}
+html:not(.tool) body{display:block;background:var(--bg)}
+
+#guide{box-sizing:content-box;max-width:var(--measure);margin:0 auto;padding:var(--space-2xl) var(--space-lg);font:var(--size-body)/1.65 var(--sans);text-wrap:pretty}
+#guide h1,#guide h2,#guide h3{font-weight:600;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+#guide h1{font-size:var(--size-title);line-height:1.2;letter-spacing:-.02em;margin:0 0 var(--space-md)}
+#guide h2{font-size:var(--size-part);line-height:1.3;letter-spacing:-.01em;margin:var(--space-2xl) 0 var(--space-sm)}
+#guide h3{font-size:var(--size-body);line-height:1.4;margin:var(--space-lg) 0 var(--space-xs)}
+#guide p{margin:0 0 var(--space-md)}
+#guide .lede{font-size:var(--size-lede);line-height:1.5;margin-bottom:var(--space-lg)}
+#guide a{text-underline-offset:3px}
+#guide a:hover{text-decoration-thickness:2px}
+#guide a:active{color:var(--text)}
+#guide b{font-weight:600}
+#guide code{font:var(--size-code)/1.6 var(--mono);overflow-wrap:anywhere}
+
+#guide dl{display:block;margin:0;border-top:1px solid var(--line)}
+#guide dl div{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:var(--space-md);padding:var(--space-xs) 0;border-bottom:1px solid var(--line)}
+#guide dt{color:var(--mute)}
+#guide dd{color:var(--text)}
+#guide pre{margin:0 0 var(--space-md);padding:var(--space-md);overflow-x:auto;background:var(--node);border:1px solid var(--line);border-radius:4px}
+#guide pre code{overflow-wrap:normal}
+#guide .fill{padding:0 var(--space-xs);border:1px dashed var(--mute);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+/* One chain from the bug log: two errors meet in one cause. */
+#guide figure{margin:var(--space-lg) 0}
+#guide figcaption{margin-top:var(--space-sm);color:var(--mute);font-size:var(--size-label)}
+#guide .chain{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-lg)}
+#guide .chain li{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--space-md);font-size:var(--size-label);line-height:1.4}
+#guide .chain span{position:relative;padding:var(--space-xs) var(--space-sm);background:var(--node);border:1px solid var(--mute);border-radius:4px}
+#guide .chain b{display:block;color:var(--mute);font-weight:400}
+#guide .chain li:not(:last-child) span::after{content:"";position:absolute;left:50%;top:100%;height:var(--space-lg);border-left:1px solid var(--mute)}
+
+@media (max-width:480px){
+  #guide{padding:var(--space-xl) var(--space-md)}
+  #guide dl div{grid-template-columns:minmax(0,1fr);gap:0}
+}
