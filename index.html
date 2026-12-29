@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Knowledge map for developers</title>
 <meta name="description" content="Check a repository, a pull request or pasted code, find solved cases of an error, and find projects to build on. Every answer is a map you can keep.">
-<meta name="theme-color" content="#2b2d2d">
+<meta name="theme-color" content="#17122b">
 <meta property="og:title" content="Knowledge map for developers">
 <meta property="og:description" content="Check a repository, a pull request or pasted code, find solved cases of an error, and find projects to build on. Every answer is a map you can keep.">
 <meta property="og:type" content="website">
@@ -18,36 +18,35 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<svg id="wires" aria-hidden="true"></svg>
 <div id="dock">
   <header>
-    <h1>Knowledge map</h1>
+    <h1><svg viewBox="0 0 44 44" aria-hidden="true"><path fill="#f2d544" d="M17 27 2 43 20 29zM22 30 15 44 25 30zM28 28 31 44 31 27z"/><circle cx="25" cy="18" r="16" fill="#f2d544"/><path fill="#17122b" d="M25 5 27.4 15.6 38 18 27.4 20.4 25 31 22.6 20.4 12 18 22.6 15.6z"/></svg>Knowledge map</h1>
     <p id="about"></p>
   </header>
   <form id="controls">
-    <fieldset class="node" data-wire="data"><legend><button type="button">Map</button></legend>
+    <fieldset class="node" data-part="data"><legend><button type="button">Map</button></legend>
       <div class="row"><select name="data" aria-label="Map"></select>
       <button type="button" id="edit" class="main" title="Use your own data">Add yours</button></div>
       <p id="kept" role="status"></p>
       <div class="takes"><button type="button" id="history" class="main">History</button><button type="button" id="again" class="main">Check again</button><button type="button" id="sync" class="main">Connect Supabase</button></div>
     </fieldset>
-    <fieldset class="node" data-wire="done" id="todo"><legend><button type="button">To do</button></legend>
+    <fieldset class="node" data-part="done" id="todo"><legend><button type="button">To do</button></legend>
       <p id="progress" role="status"></p><progress id="bar" aria-labelledby="progress"></progress>
       <div id="steps"></div>
     </fieldset>
-    <fieldset class="node" data-wire="q"><legend><button type="button">Filter</button></legend>
+    <fieldset class="node" data-part="q"><legend><button type="button">Filter</button></legend>
       <input type="search" name="q" placeholder="Type a word, or press /" autocomplete="off" enterkeyhint="search" aria-label="Find in names and descriptions">
       <div id="kinds"></div>
       <div id="only"></div>
       <label id="hide"><input type="checkbox" name="hide">hide what is done</label>
       <button type="button" id="clear" class="main" hidden>Clear filters</button>
     </fieldset>
-    <fieldset class="node" data-wire="by"><legend><button type="button">Arrange</button></legend>
+    <fieldset class="node" data-part="by"><legend><button type="button">Arrange</button></legend>
       <label class="pair">Group <select name="by"></select></label>
       <label class="pair">Sort <select name="sort"></select></label>
       <label><input type="checkbox" name="flip">reverse order</label>
     </fieldset>
-    <fieldset class="node" data-wire="take"><legend><button type="button">Take with you</button></legend>
+    <fieldset class="node" data-part="take"><legend><button type="button">Take with you</button></legend>
       <div class="takes"><button type="button" id="take-list" class="main">Copy to-do list</button>
       <button type="button" id="take-link" class="main">Copy link</button>
       <button type="button" id="take-csv" class="main">Download CSV</button></div>
@@ -79,6 +78,7 @@
     <div id="world"><div id="frames"></div><svg id="edges" aria-hidden="true"></svg><div id="cards"></div></div>
     <div id="none" hidden><p>Nothing matches.</p><button type="button" id="all" class="main">Show all cards</button></div>
   </div>
+  <div class="key"><b>How to read</b><span><i class="small"></i><i></i>size = number of links</span><span><i class="stem"></i>leads to</span><span><i class="star"></i>star = end of a path, or done</span></div>
   <aside id="info" class="node" hidden aria-live="polite">
     <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
     <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><dl id="i-f"></dl><div id="i-a"></div><div id="i-o"></div><div id="i-l"></div></div>

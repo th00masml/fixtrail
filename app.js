@@ -12,14 +12,26 @@ import {badge, prompt, since} from './actions.js'
 const $ = id => document.getElementById(id)
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 const svg = () => document.createElementNS('http://www.w3.org/2000/svg', 'path')
-// Leaves a card on the right and enters the next one on the left; swaps sides when the target lies behind.
-const link = (a, b) => {
-  const ay = a.y + a.h / 2, by = b.y + b.h / 2, ar = a.x + a.w, br = b.x + b.w
-  if (b.x >= ar - 8) return curve(ar, ay, b.x, by)
-  if (a.x >= br - 8) return curve(br, by, a.x, ay)
-  return `M${ar} ${ay}C${ar + 40} ${ay} ${br + 40} ${by} ${br} ${by}`
+// Where a stem leaves and arrives: the middle of the ball, and the edge of the next one.
+const BALL = 23, link = (a, b) => {
+  const ax = a.x + BALL, ay = a.y + a.t, bx = b.x + BALL, by = b.y + b.t, ar = a.x + a.w
+  if (b.x >= ar - 8) return stem([[ax, ay], [ar - 6, ay]], [ar - 6, ay], [bx - b.r - 2, by])
+  // The next card stands above or below: go down along the left side.
+  if (Math.abs(a.x - b.x) < 8) { const down = Math.sign(by - ay) || 1, x = ax - 17, y1 = ay + down * a.r * .5, y2 = by - down * b.r * .7; return taper(bezier([ax - a.r * .6, y1], [x - 6, y1 + down * 14], [x - 6, y2 - down * 14], [bx - b.r * .8, y2])) }
+  return taper(bezier([ax, ay], [ax - 60, ay], [b.x + b.w + 40, by], [b.x + b.w - 6, by]).concat([[bx + b.r + 2, by]]))
 }
-const curve = (x1, y1, x2, y2) => { const k = Math.max(36, Math.abs(x2 - x1) / 2); return `M${x1} ${y1}C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}` }
+const bezier = (p, q, r, s, n = 18) => Array.from({length: n + 1}, (_, i) => { const t = i / n, u = 1 - t; return [0, 1].map(d => u ** 3 * p[d] + 3 * u * u * t * q[d] + 3 * u * t * t * r[d] + t ** 3 * s[d]) })
+const stem = (start, p, s) => { const k = Math.max(20, (s[0] - p[0]) * .55); return taper([...start, ...bezier(p, [p[0] + k, p[1]], [s[0] - k, s[1]], s).slice(1)]) }
+// Draws a line as a shape, 6.5 wide at the start and 2 at the end.
+function taper(points) {
+  const last = points.length - 1, left = [], right = []
+  points.forEach(([x, y], i) => {
+    const [x0, y0] = points[Math.max(0, i - 1)], [x1, y1] = points[Math.min(last, i + 1)], long = Math.hypot(x1 - x0, y1 - y0) || 1, half = 3.25 - 2.25 * i / last
+    const dx = -(y1 - y0) / long * half, dy = (x1 - x0) / long * half
+    left.push(`${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}`); right.unshift(`${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}`)
+  })
+  return `M${left.join('L')}L${right.join('L')}z`
+}
 
 const form = $('controls'), dataName = () => form.data.value
 const maps = new Map(), OWN = 'mine'
@@ -64,7 +76,11 @@ function load() {
   N = set.items.map((item, nth) => ({...item, nth, end: item.kind === last && last > 0, tint: tint(item.kind), u: 0, x: 0, y: 0, w: 0, h: 0}))
   const at = new Map(N.map(n => [n.id, n]))
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
-  for (const l of L) { l.a.u++; l.b.u++; l.el = $('edges').appendChild(svg()); l.el.setAttribute('class', 'k' + l.a.tint) }
+  for (const l of L) { l.a.u++; l.b.u++; l.el = svg(); l.gap = svg(); l.el.setAttribute('class', 'k' + l.a.tint); l.gap.setAttribute('class', 'gap') }
+  // Stems of one card fork from one trunk, so their gaps lie under all of them.
+  for (const n of N) { const own = L.filter(l => l.a === n); $('edges').append(...own.map(l => l.gap), ...own.map(l => l.el)) }
+  for (const n of N) n.leaf = !L.some(l => l.a === n)
+  for (const n of N) n.r = n.end ? 13 : Math.min(19, 6 + 5 * Math.sqrt(n.u || .5))
   for (const n of N) {
     n.find = `${n.name} ${n.text} ${set.kinds[n.kind].name} ${set.areas[n.area].name} ${Object.entries(n.facts || {}).map(f => f.join(' ')).join(' ')}`.toLowerCase()
     n.el = $('cards').appendChild(el('button', {type: 'button', title: n.name, className: `card k${n.tint}${n.end ? ' end' : ''}`}, el('span', {textContent: n.name})))
@@ -106,7 +122,7 @@ function mark(box) {
   save(current, r => { const d = new Set(r.done); d[box.checked ? 'add' : 'delete'](box.value); r.done = [...d] }, {what: `${box.checked ? 'Done' : 'Not done'}: ${box.value}`})
 }
 // Shows a map from the list; every way of changing the map goes through here.
-function show(name) { pick(null); menu(name); load(); folded.clear(); reset(); history.replaceState(null, '', '#' + address()); wire() }
+function show(name) { pick(null); menu(name); load(); folded.clear(); reset(); history.replaceState(null, '', '#' + address()) }
 const address = () => set.answer ? set.share || '' : dataName()
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
@@ -158,13 +174,22 @@ function file(animate = true) {
       for (const n of c) {
         // Every column says what its cards are.
         if (lanes && n.kind !== kind) { y += kind === undefined ? 0 : 8; heads.push({x, y, kind: kind = n.kind}); y += 26 }
-        n.gx = x; n.gy = y; y += n.h + 9
+        n.gx = x; n.gy = y; y += n.h + 6
       }
       x += Math.max(...c.map(n => n.w)) + (phone.matches ? 34 : 52); h = Math.max(h, y)
     }
     return {...g, items, heads, w: Math.max(x - (phone.matches ? 14 : 32), phone.matches ? 402 : 270), h: g.shut ? 48 : h + 10}
   }
-  const measure = width => { $('cards').style.setProperty('--card', width + 'px'); for (const n of N) if (n.show) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight } }
+  // The name stands on the trunk that leaves the ball; t is how far down the trunk is.
+  const measure = width => {
+    $('cards').style.setProperty('--card', width + 'px')
+    const heights = new Map(N.filter(n => n.show).map(n => [n, n.el.firstElementChild.offsetHeight]))
+    for (const [n, h] of heights) { n.w = width
+      // Nothing leaves this card: its name stands beside the ball.
+      if (n.leaf) { n.h = Math.max(h, 2 * n.r) + 4; n.t = n.h / 2; n.up = n.t - h / 2 - 1; continue }
+      n.t = Math.max(h + 6, n.r); n.h = n.t + Math.max(n.r, 8); n.up = n.t - 6 - h
+    }
+  }
   const scale = (w, h) => Math.min(box.width / w, box.height / h)
   // Frames side by side: try every number of them per row.
   const tiles = () => {
@@ -183,11 +208,11 @@ function file(animate = true) {
   }
   // One grid for all: kinds are the columns and are named once, areas are the rows with their names on the left.
   const grid = width => {
-    const gap = width < 176 ? 36 : 52, used = set.kinds.map((_, k) => k).filter(k => groupsOf.some(g => g.items.some(n => n.kind === k))), at = k => SIDE + used.indexOf(k) * (width + gap), w = SIDE + used.length * (width + gap) - gap + 18
-    let y = 30
+    const gap = width < 200 ? 34 : 48, used = set.kinds.map((_, k) => k).filter(k => groupsOf.some(g => g.items.some(n => n.kind === k))), at = k => SIDE + used.indexOf(k) * (width + gap), w = SIDE + used.length * (width + gap) - gap + 18
+    let y = 27
     const frames = groupsOf.map(g => {
       let h = g.label
-      for (const k of used) { let top = 12; for (const n of g.items) if (n.kind === k && n.show) { n.gx = at(k); n.gy = top; top += n.h + 9 } h = Math.max(h, top + 3) }
+      for (const k of used) { let top = 12; for (const n of g.items) if (n.kind === k && n.show) { n.gx = at(k); n.gy = top; top += n.h + 6 } h = Math.max(h, top + 3) }
       const f = {...g, heads: [], x: 0, y, w, h, lane: true}; y += h + 10; return f
     })
     return {k: scale(w, y - 10), w, h: y - 10, frames, heads: used.map(k => ({x: at(k), y: 0, kind: k}))}
@@ -201,14 +226,15 @@ function file(animate = true) {
   const rows = lanes && !phone.matches
   if (rows) { $('frames').replaceChildren(...names.map((name, i) => { name.dataset.name = groupsOf[i].name; return el('section', {className: 'frame lane'}, name) })); names.forEach((name, i) => { groupsOf[i].label = name.offsetHeight }) }
   // Try narrow and wide cards and take what shows the text largest.
-  const widths = phone.matches ? [164] : [148, 176, 204, 230, 258], lay = width => { measure(width); return rows ? grid(width) : tiles() }
+  const widths = phone.matches ? [164] : [184, 208, 234, 262], lay = width => { measure(width); return rows ? grid(width) : tiles() }
   let best = null, width = widths[0]
   if (groupsOf.length) { for (const w of widths) { const b = lay(w); if (!best || b.k > best.k) { best = b; width = w } } best = lay(width) }
   const frames = best?.frames || []
   size = best || {w: 1, h: 1}
+  for (const n of N) if (n.show) { n.el.style.height = n.h + 'px'; n.el.style.setProperty('--up', n.up + 'px'); n.el.style.setProperty('--t', n.t + 'px'); n.el.style.setProperty('--r', n.r + 'px') }
   for (const g of frames) for (const n of g.items) { n.tx = g.x + n.gx; n.ty = g.y + n.gy }
   const title = t => { const e = el('h4', {className: 'k' + (t.kind === set.kinds.length - 1 && t.kind ? 3 : t.kind % 3), textContent: set.kinds[t.kind].name}); e.style.cssText = `left:${t.x}px;top:${t.y}px`; return e }
-  $('frames').replaceChildren(...(best?.heads || []).map(title), ...frames.map((g, i) => {
+  $('frames').replaceChildren(...(best?.heads || []).map(title), ...best?.heads.length ? [Object.assign(el('div', {className: 'axis'}), {style: `top:26px;width:${best.w}px`})] : [], ...frames.map((g, i) => {
     names[i].dataset.name = g.name
     const f = el('section', {className: `frame${g.lane ? ' lane' : ''}${g.shut ? ' shut' : ''}`}, names[i], ...g.heads.map(title))
     f.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`; return f
@@ -216,7 +242,7 @@ function file(animate = true) {
   const shown = N.filter(n => n.show)
   $('count').textContent = shown.length === N.length ? `${N.length} cards` : `${shown.length} of ${N.length} cards`
   $('none').hidden = all > 0
-  for (const l of L) l.el.style.display = l.a.show && l.b.show ? '' : 'none'
+  for (const l of L) l.el.style.display = l.gap.style.display = l.a.show && l.b.show ? '' : 'none'
   travel(shown, animate && !still.matches); fit()
 }
 
@@ -227,7 +253,7 @@ function travel(shown, animate) {
   const step = now => {
     const t = animate ? Math.min(1, Math.max(0, now - start) / 750) : 1, e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2
     for (const n of shown) { n.x = n.fx + (n.tx - n.fx) * e; n.y = n.fy + (n.ty - n.fy) * e; n.el.style.transform = `translate(${n.x}px,${n.y}px)` }
-    for (const {a, b, el} of L) if (a.show && b.show) el.setAttribute('d', link(a, b))
+    for (const {a, b, el, gap} of L) if (a.show && b.show) { const d = link(a, b); el.setAttribute('d', d); gap.setAttribute('d', d) }
     if (t < 1) frame = requestAnimationFrame(step)
   }
   step(start)
@@ -263,7 +289,7 @@ function pick(n) {
   const {on, used} = sel ? trace(sel) : {on: new Set(), used: new Set()}
   $('world').classList.toggle('pick', !!sel)
   for (const c of N) { c.el.classList.toggle('on', on.has(c)); c.el.classList.toggle('sel', c === sel); c.el.setAttribute('aria-pressed', c === sel) }
-  for (const l of L) l.el.classList.toggle('on', used.has(l))
+  for (const l of L) { l.el.classList.toggle('on', used.has(l)); l.gap.classList.toggle('on', used.has(l)) }
   $('info').hidden = !sel; $('hint').hidden = !!sel
   history.replaceState(null, '', '#' + address() + (sel && !set.answer ? '/' + sel.id : ''))
   if (!sel) { if (!held) { glide(); fit() } return }
@@ -319,16 +345,16 @@ function reset() { folded.clear(); form.q.value = ''; for (const c of $('kinds')
 /* ---- camera ---- */
 function draw() {
   $('world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`
-  view.style.backgroundPosition = `${cam.x}px ${cam.y}px`; view.style.backgroundSize = `${24 * cam.k}px ${24 * cam.k}px`
 }
 // The map glides when the page moves it, and follows the hand at once when the reader does.
 function glide() { view.classList.add('glide') }
 function grab() { view.classList.remove('glide'); held = true }
-function fit() {
+// Fits the whole map, but not below a size that can be read: then it starts at the top left corner and can be dragged.
+function fit(whole) {
   held = false
-  const w = view.clientWidth, h = view.clientHeight, pad = phone.matches ? 10 : 22
-  cam.k = phone.matches ? (w - 2 * pad) / size.w : Math.min(1.25, (w - 2 * pad) / size.w, (h - 2 * pad) / size.h)
-  cam.x = (w - size.w * cam.k) / 2; cam.y = phone.matches ? pad : (h - size.h * cam.k) / 2; draw()
+  const w = view.clientWidth, h = view.clientHeight, pad = phone.matches ? 10 : 14
+  cam.k = phone.matches ? (w - 2 * pad) / size.w : Math.max(whole === true ? 0 : .66, Math.min(1.25, (w - 2 * pad) / size.w, (h - 2 * pad) / size.h))
+  cam.x = Math.max(pad, (w - size.w * cam.k) / 2); cam.y = phone.matches ? pad : Math.max(pad / 2, (h - size.h * cam.k) / 2); draw()
 }
 function zoom(f, x = view.clientWidth / 2, y = view.clientHeight / 2) {
   const k = Math.min(3, Math.max(.2, cam.k * f)); cam.x = x - (x - cam.x) * k / cam.k; cam.y = y - (y - cam.y) * k / cam.k; cam.k = k; draw()
@@ -349,19 +375,11 @@ view.addEventListener('wheel', e => { e.preventDefault(); grab(); const r = view
 view.addEventListener('click', e => { if (!moved && sel && !e.target.closest('.card')) pick(null) })
 // Tabbing to a card outside the view must not scroll the clipped box; bring it in with the camera instead.
 view.addEventListener('scroll', () => { view.scrollLeft = view.scrollTop = 0 })
-$('in').onclick = () => { grab(); glide(); zoom(1.3) }; $('out').onclick = () => { grab(); glide(); zoom(1 / 1.3) }; $('fit').onclick = () => { glide(); fit() }; $('x').onclick = () => { const n = sel; pick(null); n.el.focus({preventScroll: true}) }
+$('in').onclick = () => { grab(); glide(); zoom(1.3) }; $('out').onclick = () => { grab(); glide(); zoom(1 / 1.3) }; $('fit').onclick = () => { glide(); fit(true); held = true }; $('x').onclick = () => { const n = sel; pick(null); n.el.focus({preventScroll: true}) }
 addEventListener('keydown', e => { if (e.key === 'Escape' && sel) $('x').click() })
 
-/* ---- wires from the control nodes to the output node ---- */
-const wires = [...form.querySelectorAll('[data-wire]')].map((node, i) => {
-  const port = $('output').appendChild(el('i', {className: 'port'})); port.style.top = 58 + i * 26 + 'px'
-  return {node, port, el: $('wires').appendChild(svg())}
-})
-function wire() {
-  for (const w of wires) { if (w.node.hidden) { w.el.removeAttribute('d'); continue } const a = w.node.getBoundingClientRect(), b = w.port.getBoundingClientRect(); w.el.setAttribute('d', curve(a.right + 6, a.top + a.height / 2, b.left, b.top + 5)) }
-}
+/* ---- the panel ---- */
 form.addEventListener('input', e => {
-  const w = wires.find(w => w.node.contains(e.target)); w.el.classList.add('hit'); clearTimeout(w.t); w.t = setTimeout(() => w.el.classList.remove('hit'), 900)
   if (e.target.name === 'data') show(dataName())
   else { if (e.target.name === 'done') { mark(e.target); if (sel) act() } if (['by', 'sort', 'flip'].includes(e.target.name)) save(current, r => { r.view = {by: form.by.value, sort: form.sort.value, flip: form.flip.checked} }); if (e.target.name !== 'done' || form.hide.checked) file() }
 })
@@ -371,15 +389,14 @@ $('all').onclick = reset; $('clear').onclick = () => { reset(); form.q.focus() }
 // Every part of the panel folds. On a phone they start folded and one is open at a time, so the map keeps its room.
 const parts = [...form.querySelectorAll('fieldset')], FOLD = 'knowledge-map-folded'
 function fold(part, shut) { part.classList.toggle('shut', shut); part.querySelector('legend button').setAttribute('aria-expanded', !shut) }
-function folds() { let shut = innerHeight < 1000 ? ['by', 'take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, phone.matches || shut.includes(p.dataset.wire)); wire() }
+function folds() { let shut = innerHeight < 1000 ? ['by', 'take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, phone.matches || shut.includes(p.dataset.part)) }
 for (const p of parts) p.querySelector('legend button').onclick = () => {
   const shut = !p.classList.contains('shut'); if (phone.matches && !shut) for (const o of parts) fold(o, true)
-  fold(p, shut); wire(); if (phone.matches) return p.scrollIntoView({block: 'nearest', inline: 'nearest'})
-  try { localStorage.setItem(FOLD, JSON.stringify(parts.filter(p => p.classList.contains('shut')).map(p => p.dataset.wire))) } catch { /* open again next time */ }
+  fold(p, shut); if (phone.matches) return p.scrollIntoView({block: 'nearest', inline: 'nearest'})
+  try { localStorage.setItem(FOLD, JSON.stringify(parts.filter(p => p.classList.contains('shut')).map(p => p.dataset.part))) } catch { /* open again next time */ }
 }
 phone.addEventListener('change', folds); folds()
-addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); fold(form.q.closest('fieldset'), false); wire(); form.q.focus() } })
-$('dock').addEventListener('scroll', wire)
+addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); fold(form.q.closest('fieldset'), false); form.q.focus() } })
 
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
 const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textContent = text; $('ask-state').classList.toggle('bad', bad) }
@@ -598,8 +615,10 @@ try {
   const sets = await Promise.all(files.map(get))
   files.forEach((f, i) => maps.set(f.replace(/\.\w+$/, ''), sets[i]))
   await move(); refresh()
+  // Names are measured, so their font has to be there first.
+  await Promise.race([Promise.all(['400 17px Barlow', '600 17px Barlow', 'italic 16px "Old Standard TT"'].map(f => document.fonts.load(f))), new Promise(ok => setTimeout(ok, 1500))]).catch(() => {})
   menu(); visit(); file(false)
-  new ResizeObserver(() => { file(false); wire() }).observe(view)
+  new ResizeObserver(() => file(false)).observe(view)
   addEventListener('hashchange', visit); state(); exchange()
 } catch (error) {
   $('none').firstElementChild.textContent = `The data could not be loaded. ${error.message}`; $('all').hidden = true; $('none').hidden = false
