@@ -27,6 +27,30 @@ export function sorter(by, facts = [], reverse = false) {
   }
 }
 
+// Orders the cards of neighbouring columns so that their lines cross as little as possible.
+// Each card moves towards the middle of the cards it is linked to, first left to right, then back. The best order seen wins.
+export function untangle(columns, links) {
+  const near = new Map(columns.flat().map(i => [i, []])), inside = links.filter(([a, b]) => near.has(a) && near.has(b))
+  for (const [a, b] of inside) { near.get(a).push(b); near.get(b).push(a) }
+  const places = cols => new Map(cols.flatMap((c, col) => c.map((i, row) => [i, {col, row}])))
+  const crossings = cols => {
+    const at = places(cols), ends = inside.map(([a, b]) => [at.get(a), at.get(b)]); let n = 0
+    for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) { const [[a, b], [c, d]] = [ends[i], ends[j]]; if (a.col === c.col && b.col === d.col && (a.row - c.row) * (b.row - d.row) < 0) n++ }
+    return n
+  }
+  let now = columns, best = columns, least = crossings(columns)
+  for (let turn = 0; turn < 6 && least; turn++) {
+    now = [...now]; const back = turn % 2
+    for (let step = 1; step < now.length; step++) {
+      const col = back ? now.length - 1 - step : step, at = places(now)
+      const middle = i => { const rows = near.get(i).map(o => at.get(o)).filter(p => back ? p.col > col : p.col < col).map(p => p.row); return rows.length ? rows.reduce((a, b) => a + b) / rows.length : at.get(i).row }
+      now[col] = now[col].map(i => [middle(i), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
+    }
+    const n = crossings(now); if (n < least) { least = n; best = now }
+  }
+  return best
+}
+
 // The groups a fact makes, in the order of its values.
 export function groups(fact, items) {
   const of = i => i.facts?.[fact.name], values = fact.order || [...new Set(items.map(of).filter(v => v !== undefined))].sort((a, b) => a.localeCompare(b))

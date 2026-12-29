@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {column, groups, sorter} from './sort.js'
+import {column, groups, sorter, untangle} from './sort.js'
 import {readTable, writeTable} from './table.js'
 
 const items = [{id: '1', name: 'b', u: 1, facts: {Stars: 5, Changed: '2026-01-02', Urgency: 'Later'}}, {id: '2', name: 'a', u: 3, facts: {Stars: 40, Changed: '2025-01-02', Urgency: 'Now'}}, {id: '3', name: 'c', u: 2}]
@@ -11,6 +11,12 @@ const order = (by, reverse) => items.toSorted(sorter(by, facts, reverse)).map(i 
 test('every order, and cards without the fact stay last when reversed', () => {
   assert.deepEqual(['name', 'listed', 'links', 'Stars', 'Changed', 'Urgency'].map(by => order(by)), ['abc', 'bac', 'acb', 'abc', 'bac', 'abc'])
   assert.deepEqual(['name', 'listed', 'links', 'Stars', 'Changed', 'Urgency'].map(by => order(by, true)), ['cba', 'cab', 'bca', 'bac', 'abc', 'bac'])
+})
+test('cards move so that lines do not cross, and nobody is lost', () => {
+  const [a, b, c, x, y, z] = 'abcxyz'
+  assert.deepEqual(untangle([[a, b, c], [x, y, z]], [[a, z], [b, x], [c, y]]), [[a, b, c], [z, x, y]])
+  const calm = [[a, b], [x, y]]
+  assert.equal(untangle(calm, [[a, x], [b, y], [c, x]]), calm)
 })
 test('groups follow the order of the values and leave nobody out', () => {
   assert.deepEqual(groups(facts[2], items).map(g => [g.name, items.filter(g.has).map(i => i.name).join('')]), [['Now', 'a'], ['Soon', ''], ['Later', 'b'], ['Not given', 'c']])

@@ -35,6 +35,8 @@ Paste one of these into the box at the top, or click an example below it. The pa
 - **Arrange.** Group and sort, as described below.
 - **Take with you.** Copy the to-do list as text for a GitHub issue, copy the link, or download the map as a CSV file.
 
+Click a card to light up everything it stands on and everything it feeds. The panel opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked in its own panel too, and **Next to do** opens the next one.
+
 Click a heading to fold that part. The page remembers it.
 
 ## What is saved
@@ -66,7 +68,7 @@ Changes are sent about a second after you make them. Another device receives the
 
 ## Sort and group
 
-Under **Arrange**, group the cards by area, kind or number of links, and sort them by links, name or the order added. Each map adds its own ways:
+Under **Arrange**, group the cards by area, kind or number of links, and sort them by fewest crossings, links, name or the order added. Fewest crossings is the start: it moves linked cards next to each other so the lines are easy to follow. Each map adds its own ways:
 
 | Map | Also sort by |
 |---|---|

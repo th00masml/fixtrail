@@ -3,7 +3,7 @@
 import {STARTER, decode, readTable, writeCsv, writeTable} from './table.js'
 import {run} from './dev.js'
 import {guess} from './review.js'
-import {groups, shown, sorter} from './sort.js'
+import {groups, shown, sorter, untangle} from './sort.js'
 import {checklist, finished, todo} from './panel.js'
 import {connect, mark as fingerprint, slim, sound} from './db.js'
 import {connectSync} from './sync.js'
@@ -53,7 +53,7 @@ function choices() {
   const only = [['Area', set.areas.map((a, i) => [String(i), a.name, set.items.filter(n => n.area === i).length])], ...facts.filter(f => f.group).map(f => [f.name, (f.order || [...new Set(set.items.map(i => i.facts?.[f.name]).filter(Boolean))].sort()).map(v => [v, v, set.items.filter(i => i.facts?.[f.name] === v).length])])]
   $('only').replaceChildren(...only.map(([name, values]) => [name, values.filter(v => v[2])]).filter(([, values]) => values.length > 1).map(([name, values]) =>
     el('label', {className: 'pair'}, name, el('select', {name: 'only:' + name}, el('option', {value: '', textContent: 'any'}), ...values.map(([value, text, n]) => el('option', {value, textContent: `${text} (${n})`}))))))
-  fill(form.sort, [['links', 'most linked'], ['name', 'name'], ['listed', 'order added'], ...facts.map(f => ['fact:' + f.name, f.name.toLowerCase()])])
+  fill(form.sort, [['lines', 'fewest crossings'], ['links', 'most linked'], ['name', 'name'], ['listed', 'order added'], ...facts.map(f => ['fact:' + f.name, f.name.toLowerCase()])])
 }
 function load() {
   current = dataName(); set = maps.get(current)
@@ -61,15 +61,17 @@ function load() {
   choices(); arrange(db.maps.get(current)?.view); kept(); $('again').hidden = !set.share; $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name, el('small', {textContent: set.items.filter(n => n.kind === i).length}))))
-  N = set.items.map(item => { const end = item.kind === last && last > 0; return {...item, end, tint: tint(item.kind), u: 0, x: 0, y: 0, w: end ? 196 : 162, h: end ? 52 : 44} })
+  N = set.items.map((item, nth) => ({...item, nth, end: item.kind === last && last > 0, tint: tint(item.kind), u: 0, x: 0, y: 0, w: 0, h: 0}))
   const at = new Map(N.map(n => [n.id, n]))
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
-  for (const l of L) { l.a.u++; l.b.u++; l.el = $('edges').appendChild(svg()) }
+  for (const l of L) { l.a.u++; l.b.u++; l.el = $('edges').appendChild(svg()); l.el.setAttribute('class', 'k' + l.a.tint) }
   for (const n of N) {
     n.find = `${n.name} ${n.text} ${set.kinds[n.kind].name} ${set.areas[n.area].name} ${Object.entries(n.facts || {}).map(f => f.join(' ')).join(' ')}`.toLowerCase()
-    n.el = $('cards').appendChild(el('button', {type: 'button', title: n.name, className: `card k${n.tint}${n.end ? ' end' : ''}`}, el('span', {textContent: n.name}), el('small', {textContent: n.u})))
+    n.el = $('cards').appendChild(el('button', {type: 'button', title: n.name, className: `card k${n.tint}${n.end ? ' end' : ''}`}, el('span', {textContent: n.name})))
     n.el.setAttribute('aria-label', `${n.name}, ${set.kinds[n.kind].name}, ${n.u} links`)
     n.el.onclick = () => { if (!moved) pick(n) }
+    n.el.onpointerenter = n.el.onfocus = () => near(n, true); n.el.onpointerleave = n.el.onblur = () => near(n, false)
+    n.el.onkeydown = e => walk(e, n)
   }
   list()
 }
@@ -108,7 +110,7 @@ function show(name) { pick(null); menu(name); load(); reset(); history.replaceSt
 const address = () => set.answer ? set.share || '' : dataName()
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
-let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, frame = 0
+let cam = {x: 0, y: 0, k: 1}, size = {w: 1, h: 1}, sel = null, moved = false, held = false, frame = 0
 
 /* ---- filing: which group, which column, which order ---- */
 const FILE = {
@@ -136,19 +138,32 @@ function file(animate = true) {
   $('clear').hidden = !words.length && !only.length && !s.hide && keep.length === set.kinds.length
   if (sel && !sel.show) pick(null)
   const order = sorter(s.sort.replace(/^fact:/, ''), set.facts, !!s.flip), lanes = s.by === 'area' || s.by.startsWith('fact:'), filed = lanes && s.by !== 'area' ? groups(set.facts.find(f => 'fact:' + f.name === s.by), N) : FILE[s.by]()
-  const frames = filed.map(g => {
-    const items = N.filter(n => n.show && g.has(n)).sort((a, b) => (lanes && a.kind - b.kind) || order(a, b))
-    const cols = columns(items, s.by); let x = 20, h = 0
-    for (const c of cols) {
-      let y = 82
-      for (const n of c) { n.gx = x; n.gy = y; y += n.h + 9 }
-      x += Math.max(...c.map(n => n.w)) + 34; h = Math.max(h, y)
-    }
-    return {...g, items, w: Math.max(x - 14, 270), h: h + 9}
+  // A card is as tall as its name needs, so no name is cut. Hidden cards have no height, so show them first.
+  for (const n of N) n.el.hidden = !n.show
+  const pairs = L.map(l => [l.a, l.b]), top = lanes ? 54 : 58, box = view.getBoundingClientRect()
+  const groupsOf = filed.map(g => {
+    let items = N.filter(n => n.show && g.has(n)).sort((a, b) => (lanes && a.kind - b.kind) || (s.sort === 'lines' ? a.nth - b.nth : order(a, b)))
+    if (lanes && s.sort === 'lines') items = untangle(set.kinds.map((_, k) => items.filter(n => n.kind === k)).filter(c => c.length), pairs).flatMap(c => s.flip ? c.toReversed() : c)
+    return {...g, items, cols: columns(items, s.by)}
   }).filter(g => g.items.length)
-
-  // Try every number of frames per row and take the one that shows the text largest.
-  const box = view.getBoundingClientRect(); let best = null
+  const frame = g => {
+    const {items, cols} = g, heads = []; let x = 20, h = 0
+    for (const c of cols) {
+      let y = top, kind
+      for (const n of c) {
+        // Every column says what its cards are.
+        if (lanes && n.kind !== kind) { y += kind === undefined ? 0 : 8; heads.push({x, y, kind: kind = n.kind}); y += 26 }
+        n.gx = x; n.gy = y; y += n.h + 9
+      }
+      x += Math.max(...c.map(n => n.w)) + (phone.matches ? 34 : 52); h = Math.max(h, y)
+    }
+    return {...g, items, heads, w: Math.max(x - (phone.matches ? 14 : 32), 270), h: h + 10}
+  }
+  // Try narrow and wide cards, and every number of frames per row, and take what shows the text largest.
+  const lay = width => {
+    $('cards').style.setProperty('--card', width + 'px')
+    for (const n of N) if (n.show) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight }
+    const frames = groupsOf.map(frame); let best = null
   for (let per = 1; per <= (phone.matches ? 1 : Math.max(1, frames.length)); per++) {
     let y = 0, w = 0; const at = []
     for (let i = 0; i < frames.length; i += per) {
@@ -157,18 +172,24 @@ function file(animate = true) {
       w = Math.max(w, x - 26); y += Math.max(...row.map(g => g.h)) + 26
     }
     const k = Math.min(box.width / w, box.height / (y - 26))
-    if (!best || k > best.k) best = {k, at, w, h: y - 26}
+    if (!best || k > best.k) best = {k, at, w, h: y - 26, frames, width}
   }
+    return best
+  }
+  let best = null
+  for (const width of phone.matches ? [164] : [176, 204, 230, 258]) { const b = lay(width); if (b && (!best || b.k > best.k)) best = b }
+  if (best) best = lay(best.width)
+  const frames = best?.frames || []
   size = best || {w: 1, h: 1}
   frames.forEach((g, i) => { [g.x, g.y] = best.at[i]; for (const n of g.items) { n.tx = g.x + n.gx; n.ty = g.y + n.gy } })
   $('frames').replaceChildren(...frames.map(g => {
-    const f = el('section', {className: 'frame'}, el('h3', {textContent: g.name}), el('p', {textContent: g.about}))
+    const f = el('section', {className: 'frame'}, el('div', {}, el('h3', {textContent: g.name}), el('p', {textContent: g.about})),
+      ...g.heads.map(t => { const e = el('h4', {className: 'k' + (t.kind === set.kinds.length - 1 && t.kind ? 3 : t.kind % 3), textContent: set.kinds[t.kind].name}); e.style.cssText = `left:${t.x}px;top:${t.y}px`; return e }))
     f.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`; return f
   }))
   const shown = N.filter(n => n.show)
   $('count').textContent = shown.length === N.length ? `${N.length} cards` : `${shown.length} of ${N.length} cards`
   $('none').hidden = shown.length > 0
-  for (const n of N) n.el.hidden = !n.show
   for (const l of L) l.el.style.display = l.a.show && l.b.show ? '' : 'none'
   travel(shown, animate && !still.matches); fit()
 }
@@ -198,20 +219,32 @@ function trace(n) {
   return {on, used}
 }
 
+// Pointing at a card brings out its own lines, before any click.
+function near(n, on) { for (const l of L) if (l.a === n || l.b === n) l.el.classList.toggle('near', on) }
+// Left and right follow the lines, up and down go through the column.
+function walk(e, n) {
+  const ways = {ArrowRight: () => L.filter(l => l.a === n).map(l => l.b), ArrowLeft: () => L.filter(l => l.b === n).map(l => l.a),
+    ArrowDown: () => N.filter(o => o.tx === n.tx && o.ty > n.ty), ArrowUp: () => N.filter(o => o.tx === n.tx && o.ty < n.ty)}
+  if (!ways[e.key] || e.ctrlKey || e.metaKey || e.altKey) return
+  e.preventDefault()
+  const to = ways[e.key]().filter(o => o.show).sort((a, b) => Math.abs(a.ty - n.ty) - Math.abs(b.ty - n.ty))[0]
+  if (to) { to.el.focus({preventScroll: true}); if (to !== sel) pick(to) }
+}
+
 function pick(n) {
   if (!n && !sel) return
   sel = n === sel ? null : n
   const {on, used} = sel ? trace(sel) : {on: new Set(), used: new Set()}
   $('world').classList.toggle('pick', !!sel)
   for (const c of N) { c.el.classList.toggle('on', on.has(c)); c.el.classList.toggle('sel', c === sel); c.el.setAttribute('aria-pressed', c === sel) }
-  for (const l of L) l.el.setAttribute('class', used.has(l) ? `on k${l.a.tint}` : '')
-  $('info').hidden = !sel
+  for (const l of L) l.el.classList.toggle('on', used.has(l))
+  $('info').hidden = !sel; $('hint').hidden = !!sel
   history.replaceState(null, '', '#' + address() + (sel && !set.answer ? '/' + sel.id : ''))
-  if (!sel) return
+  if (!sel) { if (!held) { glide(); fit() } return }
   $('info').className = `node k${sel.tint}`
   $('i-t').textContent = set.kinds[sel.kind].name; $('i-n').textContent = sel.name; $('i-d').textContent = sel.text
   $('i-f').replaceChildren(...Object.entries(sel.facts || {}).flatMap(([name, value]) => [el('dt', {textContent: name}), el('dd', {textContent: shown(value)})]))
-  const card = sel
+  const card = sel; act()
   let part = ''
   $('i-o').replaceChildren(...(card.links || []).filter(([, url]) => /^https?:\/\//.test(url)).flatMap(([label, url, under = '']) => {
     const head = under && under !== part ? [el('h4', {textContent: under})] : []; part = under
@@ -224,18 +257,49 @@ function pick(n) {
     ...list('Stands on', L.filter(l => l.b === sel).map(l => l.a)),
     ...list('Feeds into', L.filter(l => l.a === sel).map(l => l.b)))
   $('info').querySelector('.body').scrollTop = 0
-  // If the card would sit under the panel or outside the view, move the map just far enough.
-  const w = view.clientWidth - (phone.matches ? 0 : 340), h = view.clientHeight * (phone.matches ? .42 : 1), x = cam.x + sel.tx * cam.k, y = cam.y + sel.ty * cam.k
-  const shift = (from, length, room) => Math.max(Math.min(0, room - 20 - from - length), 20 - from) * (from < 20 || from + length > room - 20)
-  cam.x += shift(x, sel.w * cam.k, w); cam.y += shift(y, sel.h * cam.k, h); draw()
+  look(phone.matches ? [sel] : [...on])
+}
+// Keeps the whole path in the part of the map that the panel leaves free. Text stays readable: a very long path shows only the chosen card for sure.
+function look(cards) {
+  glide(); if (!held) fit()
+  const info = $('info'), wide = view.clientWidth, tall = view.clientHeight
+  // On a wide screen the panel goes to the first corner where it covers none of these cards, so the map can stay as it is.
+  if (!phone.matches) {
+    const W = info.offsetWidth + 28, H = info.offsetHeight + 28, covers = c => cards.some(n => { const x = cam.x + n.tx * cam.k, y = cam.y + n.ty * cam.k; return (c.includes('left') ? x < W : x + n.w * cam.k > wide - W) && (c.includes('low') ? y + n.h * cam.k > tall - H : y < H) })
+    const free = ['', 'low', 'left', 'left low'].find(c => !covers(c))
+    info.classList.remove('low', 'left'); if (free) info.classList.add(...free.split(' '))
+    if (free !== undefined) cards = cards.filter(n => { const x = cam.x + n.tx * cam.k, y = cam.y + n.ty * cam.k; return x < 0 || y < 0 || x + n.w * cam.k > wide || y + n.h * cam.k > tall })
+    if (!cards.length) return
+  }
+  const w = view.clientWidth - (phone.matches ? 0 : $('info').offsetWidth + 14), h = view.clientHeight - (phone.matches ? $('info').offsetHeight : 0), pad = phone.matches ? 10 : 22
+  const box = list => { const x = Math.min(...list.map(n => n.tx)), y = Math.min(...list.map(n => n.ty)); return {x, y, w: Math.max(...list.map(n => n.tx + n.w)) - x, h: Math.max(...list.map(n => n.ty + n.h)) - y} }
+  const shift = (from, length, room) => from >= pad && from + length <= room - pad ? 0 : from < pad ? pad - from : Math.max(room - pad - from - length, pad - from)
+  let b = box(cards); const k = Math.min(cam.k, (w - 2 * pad) / b.w, (h - 2 * pad) / b.h)
+  if (k >= Math.min(cam.k, .55)) cam.k = k; else b = box([sel])
+  cam.x += shift(cam.x + b.x * cam.k, b.w * cam.k, w); cam.y += shift(cam.y + b.y * cam.k, b.h * cam.k, h); draw()
+}
+// A card that is something to do can be ticked where it is read, and leads to the next one.
+function act() {
+  const card = sel, next = T.find((s, i) => i > T.findIndex(t => t.id === card.id) && !done.has(s.name)) || T.find(s => s.id !== card.id && !done.has(s.name))
+  if (!T.some(s => s.id === card.id)) return $('i-a').replaceChildren()
+  const was = done.has(card.name)
+  $('i-a').replaceChildren(el('button', {type: 'button', className: 'main', textContent: was ? 'Mark as not done' : 'Mark as done', onclick: () => {
+    mark({value: card.name, checked: !was}); for (const box of $('steps').querySelectorAll('input')) box.checked = done.has(box.value)
+    act(); $('i-a').firstElementChild.focus(); if (form.hide.checked) file()
+  }}), ...next ? [el('button', {type: 'button', className: 'main', textContent: 'Next to do', onclick: () => { const n = N.find(n => n.id === next.id); if (!n.show) reset(); pick(n); $('i-a').lastElementChild.focus() }})] : [])
 }
 function reset() { form.q.value = ''; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; for (const c of $('only').querySelectorAll('select')) c.value = ''; form.hide.checked = false; file() }
 
 /* ---- camera ---- */
 function draw() {
   $('world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`
+  view.style.backgroundPosition = `${cam.x}px ${cam.y}px`; view.style.backgroundSize = `${24 * cam.k}px ${24 * cam.k}px`
 }
+// The map glides when the page moves it, and follows the hand at once when the reader does.
+function glide() { view.classList.add('glide') }
+function grab() { view.classList.remove('glide'); held = true }
 function fit() {
+  held = false
   const w = view.clientWidth, h = view.clientHeight, pad = phone.matches ? 10 : 22
   cam.k = phone.matches ? (w - 2 * pad) / size.w : Math.min(1.25, (w - 2 * pad) / size.w, (h - 2 * pad) / size.h)
   cam.x = (w - size.w * cam.k) / 2; cam.y = phone.matches ? pad : (h - size.h * cam.k) / 2; draw()
@@ -250,16 +314,16 @@ addEventListener('pointermove', e => {
   const two = fingers.size === 2 && [...fingers.values()], gap = () => Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y), was = two && gap()
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY
   if (!moved && Math.hypot(p.x - p.sx, p.y - p.sy) < 5) { p.x -= dx; p.y -= dy; return }
-  moved = true; view.classList.add('drag')
+  moved = true; grab(); view.classList.add('drag')
   if (two) { const r = view.getBoundingClientRect(); zoom(gap() / was, (two[0].x + two[1].x) / 2 - r.x, (two[0].y + two[1].y) / 2 - r.y) }
   cam.x += dx / fingers.size; cam.y += dy / fingers.size; draw()
 })
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { fingers.delete(e.pointerId); if (!fingers.size) view.classList.remove('drag') })
-view.addEventListener('wheel', e => { e.preventDefault(); const r = view.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0014), e.clientX - r.x, e.clientY - r.y) }, {passive: false})
+view.addEventListener('wheel', e => { e.preventDefault(); grab(); const r = view.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0014), e.clientX - r.x, e.clientY - r.y) }, {passive: false})
 view.addEventListener('click', e => { if (!moved && sel && !e.target.closest('.card')) pick(null) })
 // Tabbing to a card outside the view must not scroll the clipped box; bring it in with the camera instead.
 view.addEventListener('scroll', () => { view.scrollLeft = view.scrollTop = 0 })
-$('in').onclick = () => zoom(1.3); $('out').onclick = () => zoom(1 / 1.3); $('fit').onclick = fit; $('x').onclick = () => { const n = sel; pick(null); n.el.focus({preventScroll: true}) }
+$('in').onclick = () => { grab(); glide(); zoom(1.3) }; $('out').onclick = () => { grab(); glide(); zoom(1 / 1.3) }; $('fit').onclick = () => { glide(); fit() }; $('x').onclick = () => { const n = sel; pick(null); n.el.focus({preventScroll: true}) }
 addEventListener('keydown', e => { if (e.key === 'Escape' && sel) $('x').click() })
 
 /* ---- wires from the control nodes to the output node ---- */
@@ -273,7 +337,7 @@ function wire() {
 form.addEventListener('input', e => {
   const w = wires.find(w => w.node.contains(e.target)); w.el.classList.add('hit'); clearTimeout(w.t); w.t = setTimeout(() => w.el.classList.remove('hit'), 900)
   if (e.target.name === 'data') show(dataName())
-  else { if (e.target.name === 'done') mark(e.target); if (['by', 'sort', 'flip'].includes(e.target.name)) save(current, r => { r.view = {by: form.by.value, sort: form.sort.value, flip: form.flip.checked} }); if (e.target.name !== 'done' || form.hide.checked) file() }
+  else { if (e.target.name === 'done') { mark(e.target); if (sel) act() } if (['by', 'sort', 'flip'].includes(e.target.name)) save(current, r => { r.view = {by: form.by.value, sort: form.sort.value, flip: form.flip.checked} }); if (e.target.name !== 'done' || form.hide.checked) file() }
 })
 // Enter in the search box opens the best match.
 form.addEventListener('submit', e => { e.preventDefault(); const n = form.q.value.trim() && N.filter(n => n.show).sort((a, b) => b.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) - a.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) || b.u - a.u)[0]; if (n && n !== sel) pick(n) })
@@ -281,7 +345,7 @@ $('all').onclick = reset; $('clear').onclick = () => { reset(); form.q.focus() }
 // Every part of the panel folds. On a phone they start folded and one is open at a time, so the map keeps its room.
 const parts = [...form.querySelectorAll('fieldset')], FOLD = 'knowledge-map-folded'
 function fold(part, shut) { part.classList.toggle('shut', shut); part.querySelector('legend button').setAttribute('aria-expanded', !shut) }
-function folds() { let shut = innerHeight < 1000 ? ['take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, phone.matches || shut.includes(p.dataset.wire)); wire() }
+function folds() { let shut = innerHeight < 1000 ? ['by', 'take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, phone.matches || shut.includes(p.dataset.wire)); wire() }
 for (const p of parts) p.querySelector('legend button').onclick = () => {
   const shut = !p.classList.contains('shut'); if (phone.matches && !shut) for (const o of parts) fold(o, true)
   fold(p, shut); wire(); if (phone.matches) return p.scrollIntoView({block: 'nearest', inline: 'nearest'})
@@ -306,9 +370,11 @@ const kind = () => paste.value.trim() ? $('as').value || guess(paste.value).kind
 function plan() {
   busy++; $('ask').setAttribute('aria-busy', false)
   const [verb, note] = PLAN[kind()]; $('go').textContent = kind() === 'repo' && guess(paste.value).pull ? 'Check pull request' : verb; $('go').disabled = !kind(); tell(note)
-  // The box grows with what is pasted.
-  paste.style.height = ''; if (paste.value) paste.style.height = Math.min(210, paste.scrollHeight + 2) + 'px'
+  grow()
 }
+// The box grows with what is pasted, and folds to one line once the answer is on the map.
+function grow() { paste.style.height = ''; if (paste.value) paste.style.height = Math.min(210, paste.scrollHeight + 2) + 'px' }
+paste.addEventListener('focus', grow)
 // A check is saved whole, so it opens again without asking anyone. One that missed some files is not compared, because they would look solved.
 function remember(made, id) {
   const old = db.maps.get(id)
@@ -324,7 +390,7 @@ async function answer() {
     const made = await run(paste.value, kind())
     if (turn !== busy) return
     const id = made.share || `${asked.kind}/${fingerprint(asked.text)}`
-    remember(made, id); done(''); show(id)
+    remember(made, id); done(''); paste.blur(); paste.style.height = ''; paste.scrollTop = 0; show(id)
   } catch (error) { if (turn === busy) done(error.message, true) }
 }
 function help(text) { paste.value = text; $('as').value = ''; plan(); answer() }

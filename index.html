@@ -53,7 +53,6 @@
       <button type="button" id="take-csv" class="main">Download CSV</button></div>
     </fieldset>
   </form>
-  <p class="note" id="hint"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M19 23C8 22 4 14 7 4M2 9l5-6 5 5"/></svg><span>Click a card to see what it stands on and what it feeds.</span></p>
 </div>
 <form id="ask" aria-busy="false">
   <label for="paste">Check a repository, an account, an error or code</label>
@@ -73,6 +72,7 @@
 </form>
 <main id="output" class="node">
   <div class="bar"><h2 id="title">Map</h2><span id="count" role="status"></span>
+    <p id="hint">Click a card to follow its lines, then move with the arrow keys.</p>
     <button type="button" id="more" hidden>Next steps</button>
     <button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
   <div id="view">
@@ -81,7 +81,7 @@
   </div>
   <aside id="info" class="node" hidden aria-live="polite">
     <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
-    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><dl id="i-f"></dl><div id="i-o"></div><div id="i-l"></div></div>
+    <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><dl id="i-f"></dl><div id="i-a"></div><div id="i-o"></div><div id="i-l"></div></div>
   </aside>
 </main>
 <dialog id="next" class="node sheet" aria-labelledby="next-t">
