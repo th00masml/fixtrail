@@ -27,7 +27,9 @@ Paste one of these into the box at the top, or click an example below it. The pa
 | An error message | What the official manual says, people who had the same error, the answers that helped, and ready searches in five places |
 | A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click. Articles on the topic come with them |
 
-## The panel on the left
+## The map and its panel
+
+The map takes the whole width. **Maps and filters** above it opens a panel beside it, and **To do** opens the same panel at the list of steps. Escape closes it. On a phone the panel covers the page until you pick something or close it.
 
 - **Map.** Switch between maps or open a saved check, which works offline too. **Check again** asks for a fresh one. **History** lists what changed.
 - **To do.** The steps in the map, with the most urgent on top. Tick what is done and the bar moves. Click a step to see its card. Each tick is saved at once.
@@ -35,7 +37,7 @@ Paste one of these into the box at the top, or click an example below it. The pa
 - **Arrange.** Group and sort, as described below.
 - **Take with you.** Copy the to-do list as text for a GitHub issue, copy the link, or download the map as a CSV file.
 
-Click a card to light up everything it stands on and everything it feeds. The panel opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked in its own panel too, and **Next to do** opens the next one.
+Click a card to light up everything it stands on and everything it feeds. Its description opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked there too, and **Next to do** opens the next one.
 
 Every ball is a card, and the more links it has the larger it is. A stem leads to what follows from it, and a star ends a path or marks a step as done. The columns are the kinds of cards and the rows are the areas. Click the name of a row to fold it to one line, so the rest gets larger. A search looks into folded rows too.
 

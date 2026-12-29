@@ -18,11 +18,27 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<div id="dock">
-  <header>
-    <h1><svg viewBox="0 0 44 44" aria-hidden="true"><path fill="#f2d544" d="M17 27 2 43 20 29zM22 30 15 44 25 30zM28 28 31 44 31 27z"/><circle cx="25" cy="18" r="16" fill="#f2d544"/><path fill="#17122b" d="M25 5 27.4 15.6 38 18 27.4 20.4 25 31 22.6 20.4 12 18 22.6 15.6z"/></svg>Knowledge map</h1>
-    <p id="about"></p>
-  </header>
+<header id="top">
+  <h1><svg viewBox="0 0 44 44" aria-hidden="true"><path fill="#f2d544" d="M17 27 2 43 20 29zM22 30 15 44 25 30zM28 28 31 44 31 27z"/><circle cx="25" cy="18" r="16" fill="#f2d544"/><path fill="#17122b" d="M25 5 27.4 15.6 38 18 27.4 20.4 25 31 22.6 20.4 12 18 22.6 15.6z"/></svg>Knowledge map</h1>
+<form id="ask" aria-busy="false">
+  <label for="paste">Check a repository, an account, an error or code</label>
+  <div class="line">
+    <textarea id="paste" rows="1" spellcheck="false" autocomplete="off" placeholder="github.com/owner/project, @account, an error, code, or what you look for" aria-describedby="ask-state"></textarea>
+    <button id="go" class="main go">Check</button>
+  </div>
+  <div class="tries" tabindex="-1"><span>Try:</span>
+    <button type="button" data-try="@expressjs">an account</button>
+    <button type="button" data-try="github.com/expressjs/express">a repository</button>
+    <button type="button" data-try="expressjs/express fastify/fastify">two to compare</button>
+    <button type="button" data-try="TypeError: Cannot read properties of undefined (reading 'map')">an error</button>
+    <button type="button" data-try="const apiKey = &quot;k3j4h5k3j4h5&quot;&#10;async function load(id) {&#10;  try {&#10;    const rows = await db.query(`select * from users where id = ${id}`)&#10;    list.innerHTML = rows.map(r => r.name).join('')&#10;  } catch (e) {}&#10;}">some code</button>
+    <button type="button" data-try="offline markdown notes">a search</button>
+    <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="compare">repositories to compare</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
+  <p id="ask-state" class="state" role="status"></p>
+</form>
+</header>
+<aside id="dock" aria-label="Maps and filters" hidden>
+  <div class="shutter"><h2>Maps and filters</h2><button type="button" id="dock-x" class="main">Close</button></div>
   <form id="controls">
     <fieldset class="node" data-part="data"><legend><button type="button">Map</button></legend>
       <div class="row"><select name="data" aria-label="Map"></select>
@@ -39,7 +55,6 @@
       <div id="kinds"></div>
       <div id="only"></div>
       <label id="hide"><input type="checkbox" name="hide">hide what is done</label>
-      <button type="button" id="clear" class="main" hidden>Clear filters</button>
     </fieldset>
     <fieldset class="node" data-part="by"><legend><button type="button">Arrange</button></legend>
       <label class="pair">Group <select name="by"></select></label>
@@ -52,33 +67,18 @@
       <button type="button" id="take-csv" class="main">Download CSV</button></div>
     </fieldset>
   </form>
-</div>
-<form id="ask" aria-busy="false">
-  <label for="paste">Check a repository, an account, an error or code</label>
-  <div class="line">
-    <textarea id="paste" rows="1" spellcheck="false" autocomplete="off" placeholder="github.com/owner/project, @account, an error, code, or what you look for" aria-describedby="ask-state"></textarea>
-    <button id="go" class="main go">Check</button>
-  </div>
-  <div class="tries"><span>Try:</span>
-    <button type="button" data-try="@expressjs">an account</button>
-    <button type="button" data-try="github.com/expressjs/express">a repository</button>
-    <button type="button" data-try="expressjs/express fastify/fastify">two to compare</button>
-    <button type="button" data-try="TypeError: Cannot read properties of undefined (reading 'map')">an error</button>
-    <button type="button" data-try="const apiKey = &quot;k3j4h5k3j4h5&quot;&#10;async function load(id) {&#10;  try {&#10;    const rows = await db.query(`select * from users where id = ${id}`)&#10;    list.innerHTML = rows.map(r => r.name).join('')&#10;  } catch (e) {}&#10;}">some code</button>
-    <button type="button" data-try="offline markdown notes">a search</button>
-    <label class="as">Treat it as <select id="as"><option value="">what it looks like</option><option value="user">an account</option><option value="repo">a repository</option><option value="compare">repositories to compare</option><option value="code">code</option><option value="error">an error</option><option value="find">a search</option></select></label></div>
-  <p id="ask-state" class="state" role="status"></p>
-</form>
+</aside>
 <main id="output" class="node">
-  <div class="bar"><h2 id="title">Map</h2><span id="count" role="status"></span>
-    <p id="hint">Click a card to follow its lines, then move with the arrow keys.</p>
-    <button type="button" id="more" hidden>Next steps</button>
-    <button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></div>
+  <div class="head">
+    <div class="name-of"><h2 id="title">Map</h2><span id="count" role="status"></span><button type="button" id="clear" class="main" hidden>Clear filters</button><p id="about"></p></div>
+    <div class="tools"><button type="button" id="more" class="main" hidden>Next steps</button><button type="button" id="tasks" class="main" hidden>To do</button><button type="button" id="menu" class="main" aria-expanded="false" aria-controls="dock">Maps and filters</button>
+    <span class="zoom"><button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></span></div>
+  </div>
   <div id="view">
     <div id="world"><div id="frames"></div><svg id="edges" aria-hidden="true"></svg><div id="cards"></div></div>
     <div id="none" hidden><p>Nothing matches.</p><button type="button" id="all" class="main">Show all cards</button></div>
   </div>
-  <div class="key"><b>How to read</b><span><i class="small"></i><i></i>size = number of links</span><span><i class="stem"></i>leads to</span><span><i class="star"></i>star = end of a path, or done</span></div>
+  <div class="key"><b>How to read</b><span><i class="small"></i><i></i>size = number of links</span><span><i class="stem"></i>leads to</span><span><i class="star"></i>star = end of a path, or done</span><p id="hint">Click a card to follow its lines, then move with the arrow keys.</p></div>
   <aside id="info" class="node" hidden aria-live="polite">
     <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
     <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><dl id="i-f"></dl><div id="i-a"></div><div id="i-o"></div><div id="i-l"></div></div>
