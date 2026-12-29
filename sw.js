@@ -1,5 +1,5 @@
 // Newest version when online, last saved copy when offline.
-const CACHE = 'knowledge-map'
+const CACHE = 'fixtrail'
 const FILES = ['./', 'style.css', 'sky.svg', 'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-ext-400-normal.woff2', 'fonts/barlow-latin-ext-600-normal.woff2', 'fonts/old-standard-tt-latin-400-italic.woff2', 'fonts/old-standard-tt-latin-ext-400-italic.woff2', 'app.js', 'table.js', 'dev.js', 'review.js', 'actions.js', 'sort.js', 'library.js', 'panel.js', 'db.js', 'sync.js', 'supabase.sql', 'data/maps.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 
 const fresh = file => new Request(file, {cache: 'reload'})

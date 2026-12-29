@@ -1,4 +1,4 @@
--- Knowledge map: the table for your own Supabase project.
+-- Fixtrail: the table for your own Supabase project.
 -- Paste all of it into the SQL Editor and press Run. Running it again does no harm.
 
 create table if not exists public.knowledge_maps (

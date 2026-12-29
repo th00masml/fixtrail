@@ -58,7 +58,7 @@ ${findings.map((f, i) => {
 export function badge({full, passed, total}, page, now = new Date()) {
   const part = text => encodeURIComponent(text.replace(/-/g, '--').replace(/_/g, '__').replace(/ /g, '_')), said = `${passed} of ${total} checks`
   const month = now.toLocaleString('en', {month: 'short', year: 'numeric'}), color = passed === total ? '4fc0ae' : passed / total >= .7 ? 'e6ad3c' : 'ff62a5'
-  return `[![Knowledge map: ${said}](https://img.shields.io/badge/${part('knowledge map')}-${part(`${said}, ${month}`)}-${color})](${page}#check/${full})`
+  return `[![Fixtrail: ${said}](https://img.shields.io/badge/${part('fixtrail')}-${part(`${said}, ${month}`)}-${color})](${page}#check/${full})`
 }
 
 // Compares a check with the one before it, and adds what is gone and what is new to the map. Returns what to remember.

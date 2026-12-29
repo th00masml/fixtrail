@@ -554,7 +554,7 @@ $('history').onclick = async () => { told(''); await log(); $('past').showModal(
 $('again').onclick = () => again(set.share)
 $('drop-map').onclick = () => { if (confirm(`Delete the saved changes of "${set.name}" and their history${sync.on() ? ', here and in your Supabase' : ''}? This cannot be undone.`)) forget(current) }
 $('drop-all').onclick = () => { if (confirm('Delete all saved checks, ticks, your own table and the history from this browser' + (sync.on() ? ' and from your Supabase' : '') + '? This cannot be undone.')) forget() }
-$('save-copy').onclick = async () => { download(await db.backup(), `knowledge-map-${new Date().toISOString().slice(0, 10)}.json`, 'application/json'); told('Saved to your downloads. It may hold your own data, so keep it where you keep such files.') }
+$('save-copy').onclick = async () => { download(await db.backup(), `fixtrail-${new Date().toISOString().slice(0, 10)}.json`, 'application/json'); told('Saved to your downloads. It may hold your own data, so keep it where you keep such files.') }
 $('load-copy').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return
   try { const n = await db.restore(await f.text()); soon(); refresh(); show(maps.has(current) ? current : undefined); await log(); told(n ? `Loaded ${n} ${n === 1 ? 'map' : 'maps'}.` : 'Everything in this copy is already here.') } catch (error) { told(error.message, true) }

@@ -1,6 +1,6 @@
 {
-  "name": "Knowledge map",
-  "short_name": "Knowledge map",
+  "name": "Fixtrail",
+  "short_name": "Fixtrail",
   "description": "Files the same items by area, kind or number of links. With sample data.",
   "start_url": "./",
   "scope": "./",

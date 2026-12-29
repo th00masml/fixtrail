@@ -1,17 +1,17 @@
-# Knowledge map for developers
+# Fixtrail: from a bug to its fix, as a map
 
-**Open it: <https://th00masml.github.io/knowledge-map/>**
+**Open it: <https://th00masml.github.io/fixtrail/>**
 
 Paste a repository, an error or a piece of code. The answer is a map: what was found, what to do about it, and where to go next.
 
-[![Pasted code with one problem traced to its fix](preview.png)](https://th00masml.github.io/knowledge-map/)
+[![Pasted code with one problem traced to its fix](preview.png)](https://th00masml.github.io/fixtrail/)
 
 **Try it in ten seconds, nothing to install:**
 
-- [Check a GitHub account](https://th00masml.github.io/knowledge-map/#check/th00masml): its public repositories beside the problems they share
-- [Review a repository](https://th00masml.github.io/knowledge-map/#check/expressjs/express): checks, security holes in packages, most wanted requests
-- [Follow the guide](https://th00masml.github.io/knowledge-map/#guide), itself a map: six steps from pasted code to a fix you have checked
-- Or open [the page](https://th00masml.github.io/knowledge-map/) and paste code or an error message; the review runs in your browser
+- [Check a GitHub account](https://th00masml.github.io/fixtrail/#check/th00masml): its public repositories beside the problems they share
+- [Review a repository](https://th00masml.github.io/fixtrail/#check/expressjs/express): checks, security holes in packages, most wanted requests
+- [Follow the guide](https://th00masml.github.io/fixtrail/#guide), itself a map: six steps from pasted code to a fix you have checked
+- Or open [the page](https://th00masml.github.io/fixtrail/) and paste code or an error message; the review runs in your browser
 
 ## What you can paste
 
@@ -96,7 +96,7 @@ Urgency, effort, licence, accepted answer and columns with a few repeated words 
 
 The prompt, the badge and keeping are under **Next steps**. The rest appears by itself.
 
-A link such as `https://th00masml.github.io/knowledge-map/#check/expressjs/express` opens a fresh check of that repository. Leave out the project name to check the account.
+A link such as `https://th00masml.github.io/fixtrail/#check/expressjs/express` opens a fresh check of that repository. Leave out the project name to check the account.
 
 ## What the review can and cannot do
 

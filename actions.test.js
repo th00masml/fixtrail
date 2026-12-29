@@ -31,7 +31,7 @@ test('the prompt lists every problem with its place and asks for a check first',
   assert.match(out, /in ann\/shop\.[\s\S]*can be wrong[\s\S]*1\. Text is run as code\n   Why it matters: a b\n[\s\S]*Where: a\.js:1, [\s\S]*a\.js:20 and 3 more\n\n2\. No README \(two\)/)
 })
 test('the badge names the result and its month, and leads to a fresh check', () => {
-  assert.equal(badge({full: 'ann/shop', passed: 11, total: 12}, 'https://x.org/', new Date(2026, 11, 5)), '[![Knowledge map: 11 of 12 checks](https://img.shields.io/badge/knowledge_map-11_of_12_checks%2C_Dec_2026-e6ad3c)](https://x.org/#check/ann/shop)')
+  assert.equal(badge({full: 'ann/shop', passed: 11, total: 12}, 'https://x.org/', new Date(2026, 11, 5)), '[![Fixtrail: 11 of 12 checks](https://img.shields.io/badge/fixtrail-11_of_12_checks%2C_Dec_2026-e6ad3c)](https://x.org/#check/ann/shop)')
 })
 test('a second check says what is gone and what is new', () => {
   const made = (...found) => ({about: 'x', areas: [], items: [], findings: found.map(f => ({found: f}))})
