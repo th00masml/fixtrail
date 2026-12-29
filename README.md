@@ -6,6 +6,12 @@ Paste a repository, an error or a piece of code. The answer is a map: what was f
 
 [![Pasted code with one problem traced to its fix](preview.png)](https://th00masml.github.io/knowledge-map/)
 
+**Try it in ten seconds, nothing to install:**
+
+- [Check a GitHub account](https://th00masml.github.io/knowledge-map/#check/th00masml): its public repositories beside the problems they share
+- [Review a repository](https://th00masml.github.io/knowledge-map/#check/expressjs/express): checks, security holes in packages, most wanted requests
+- Or open [the page](https://th00masml.github.io/knowledge-map/) and paste code or an error message; the review runs in your browser
+
 ## What you can paste
 
 Paste one of these into the box at the top, or click an example below it. The page works out which one it is. No account and no key.
