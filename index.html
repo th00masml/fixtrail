@@ -84,13 +84,13 @@ Test obciążenia, Guard, Serwer, Jedno zapytanie na całą listę</code></pre>
   <p>Na mapie jest pięć kart. Po kliknięciu testu obciążenia podświetla się cały łańcuch, aż do obu błędów. Jeśli nazwa w <b lang="en">Stands on</b> nie pasuje do żadnej karty, narzędzie poda numer wiersza do poprawy.</p>
 
   <h2>Najczęstsze błędy</h2>
+  <p>Przed powrotem trzech poniższych błędów chroni <a href="#bugs/27">test wydania w kontenerze</a>. Testy działają wtedy na tym samym obrazie Linuksa, który trafia na produkcję.</p>
   <h3>Gwiazdka w ustawieniach CORS</h3>
   <p>Przeglądarka blokuje odpowiedź, gdy API nie wymienia adresu strony. Wpisz jeden dokładny adres zamiast gwiazdki.</p>
   <h3>Plik blokady poza repozytorium</h3>
   <p>Testy przechodzą na laptopach, a na serwerze budującym nie, bo wersje pakietów się różnią. Dodaj plik blokady do repozytorium.</p>
   <h3>Wielkie litery w nazwach plików</h3>
   <p>Linux traktuje <code>Cart.js</code> i <code>cart.js</code> jako dwa pliki. Import działa w Windows, a psuje się po wydaniu. Zmień nazwy i importy na małe litery w jednej zmianie.</p>
-  <p>Przed powrotem tych trzech błędów chroni <a href="#bugs/27">test wydania w kontenerze</a>: testy działają na tym samym obrazie Linuksa, który trafia na produkcję.</p>
 </main>
 <svg id="wires" aria-hidden="true"></svg>
 <div id="dock">
