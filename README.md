@@ -27,19 +27,19 @@ Paste one of these into the box at the top, or click an example below it. The pa
 | An error message | What the official manual says, people who had the same error, the answers that helped, and ready searches in five places |
 | A few words | Repositories that fit, grouped by language and linked by topic. Each can be checked with one click. Articles on the topic come with them |
 
-## The map and its panel
+## The panel on the left
 
-The map takes the whole width. The panel above it switches between maps, finds a word (press `/` to jump there), shows or hides a kind of card and groups the map. **To do** and **More** open the rest beside the map. Escape closes it.
-
+- **Map.** Switch between maps or open a saved check, which works offline too. **Check again** asks for a fresh one. **History** lists what changed.
 - **To do.** The steps in the map, with the most urgent on top. Tick what is done and the bar moves. Click a step to see its card. Each tick is saved at once.
-- **Map.** Add your own data. A saved check works offline too, and **Check again** asks for a fresh one. **History** lists what changed.
-- **More filters.** Show one area, urgency or effort. **Hide what is done** takes away finished steps together with the problems they solve.
-- **Order.** Sort, as described below.
+- **Filter.** Find a word (press `/` to jump there), or show one kind, area, urgency or effort. **Hide what is done** takes away finished steps together with the problems they solve.
+- **Arrange.** Group and sort, as described below.
 - **Take with you.** Copy the to-do list as text for a GitHub issue, copy the link, or download the map as a CSV file.
 
-Click a card to light up everything it stands on and everything it feeds. Its description opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked there too, and **Next to do** opens the next one.
+Click a card to light up everything it stands on and everything it feeds. The panel opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked in its own panel too, and **Next to do** opens the next one.
 
 Every ball is a card, and the more links it has the larger it is. A stem leads to what follows from it, and a star ends a path or marks a step as done. The columns are the kinds of cards and the rows are the areas. Click the name of a row to fold it to one line, so the rest gets larger. A search looks into folded rows too.
+
+Above the map stand the cards that lead to the most others, have the most links or the highest number, and how many of the most urgent steps are left. They are counted from the map itself. Under the name of a row is its number of cards and open steps.
 
 Click a heading in the panel to fold that part. The page remembers it.
 

@@ -73,7 +73,6 @@ function load() {
   choices(); arrange(db.maps.get(current)?.view); kept(); $('again').hidden = !set.share; $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name, el('small', {textContent: set.items.filter(n => n.kind === i).length}))))
-  for (const box of $('kinds').querySelectorAll('input')) box.setAttribute('form', 'controls')
   N = set.items.map((item, nth) => ({...item, nth, end: item.kind === last && last > 0, tint: tint(item.kind), u: 0, x: 0, y: 0, w: 0, h: 0}))
   const at = new Map(N.map(n => [n.id, n]))
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
@@ -106,17 +105,31 @@ function kept(failed) {
 const save = (id, fn, entry) => db.change(id, r => { r.name = maps.get(id)?.name || r.name || id; fn(r) }, entry).then(() => { kept(); soon() }, () => kept(true))
 function list() {
   T = todo(set); done = set.done ||= new Set(db.maps.get(current)?.done)
-  $('todo').hidden = $('hide').hidden = $('take-list').hidden = $('tasks').hidden = !T.length; form.hide.checked = false
+  $('todo').hidden = $('hide').hidden = $('take-list').hidden = !T.length; form.hide.checked = false
   $('take-link').hidden = !address() || dataName() === OWN
   const urgent = s => (set.facts || []).filter(f => f.order && s.facts?.[f.name]).map(f => s.facts[f.name]).join(', ')
   $('steps').replaceChildren(...T.map(s => el('div', {className: 'todo'}, el('input', {type: 'checkbox', name: 'done', value: s.name, checked: done.has(s.name), ariaLabel: 'Done: ' + s.name}),
-    el('button', {type: 'button', onclick: () => { const n = N.find(n => n.id === s.id); if (phone.matches) panel(false); if (!n.show) reset(); if (n !== sel) pick(n) }}, s.name, el('small', {textContent: urgent(s)})))))
+    el('button', {type: 'button', onclick: () => { const n = N.find(n => n.id === s.id); if (!n.show) reset(); if (n !== sel) pick(n) }}, s.name, el('small', {textContent: urgent(s)})))))
   $('steps').scrollTop = 0; tick()
 }
 function tick() {
   const n = T.filter(s => done.has(s.name)).length
-  $('progress').textContent = n === T.length ? 'All done' : `${n} of ${T.length} done`; $('tasks').textContent = `To do: ${n} of ${T.length}`; $('bar').max = T.length || 1; $('bar').value = n
+  $('progress').textContent = n === T.length ? 'All done' : `${n} of ${T.length} done`; $('bar').max = T.length || 1; $('bar').value = n
   for (const n of N) n.el.classList.toggle('done', T.some(s => s.id === n.id) && done.has(n.name))
+  standout()
+}
+// What stands out in this map, counted from its own cards. A card named here opens with a click.
+function standout() {
+  const cards = n => `${n} card${n === 1 ? '' : 's'}`, best = value => N.reduce((a, n) => value(n) > (a ? value(a) : 0) ? n : a, null), out = []
+  const reach = n => { const seen = new Set([n]); for (const c of seen) for (const l of L) if (l.a === c) seen.add(l.b); return seen.size - 1 }
+  const say = (label, n, extra) => n && out.push(el('button', {type: 'button', title: n.name, onclick: () => { if (!n.show) reset(); if (n !== sel) pick(n) }}, el('small', {textContent: label}), el('b', {textContent: `${n.name} (${extra(n)})`})))
+  const far = best(reach), hub = best(n => n.u)
+  say('Leads to the most', far, n => cards(reach(n)))
+  say('Most linked', hub !== far && hub, n => `${n.u} link${n.u === 1 ? '' : 's'}`)
+  for (const f of (set.facts || []).filter(f => !f.order && N.some(n => n.facts?.[f.name] > 1 && typeof n.facts[f.name] === 'number')).slice(0, 1)) say(`Most ${f.name.toLowerCase()}`, best(n => +n.facts?.[f.name] || 0), n => shown(n.facts[f.name]))
+  const f = (set.facts || []).find(f => f.order && T.some(t => t.facts?.[f.name])), first = f && T.filter(t => t.facts?.[f.name] === f.order[0])
+  if (first?.length) out.push(el('div', {}, el('small', {textContent: `${f.name}: ${f.order[0]}`}), el('b', {textContent: `${first.filter(t => !done.has(t.name)).length} of ${first.length} left to do`})))
+  $('facts').replaceChildren(...out)
 }
 function mark(box) {
   done[box.checked ? 'add' : 'delete'](box.value); tick()
@@ -218,18 +231,22 @@ function file(animate = true) {
     })
     return {k: scale(w, y - 10), w, h: y - 10, frames, heads: used.map(k => ({x: at(k), y: 0, kind: k}))}
   }
+  // Under the name of a row: how much there is, and how much is left to do.
+  const amount = g => { const left = T.filter(t => !done.has(t.name) && g.items.some(n => n.id === t.id)).length; return `${g.count} card${g.count === 1 ? '' : 's'}${left ? `, ${left} to do` : ''}` }
   // The name of a group folds it to one line.
   const names = groupsOf.map(g => {
     const about = g.shut ? `${g.count} cards` : g.about
-    return lanes ? el('button', {type: 'button', className: 'name', ariaExpanded: !g.shut, title: g.shut ? 'Show these cards' : 'Fold', onclick: () => { if (moved) return; folded.has(g.name) ? folded.delete(g.name) : folded.add(g.name); file(); [...$('frames').querySelectorAll('.name')].find(b => b.dataset.name === g.name)?.focus({preventScroll: true}) }}, el('h3', {textContent: g.name}), el('p', {textContent: about}))
+    return lanes ? el('button', {type: 'button', className: 'name', ariaExpanded: !g.shut, title: g.shut ? 'Show these cards' : 'Fold', onclick: () => { if (moved) return; folded.has(g.name) ? folded.delete(g.name) : folded.add(g.name); file(); [...$('frames').querySelectorAll('.name')].find(b => b.dataset.name === g.name)?.focus({preventScroll: true}) }}, el('h3', {textContent: g.name}), el('p', {textContent: about}), ...phone.matches || g.shut ? [] : [el('small', {textContent: amount(g)})])
       : el('div', {className: 'name'}, el('h3', {textContent: g.name}), el('p', {textContent: about}))
   })
   const rows = lanes && !phone.matches
   if (rows) { $('frames').replaceChildren(...names.map((name, i) => { name.dataset.name = groupsOf[i].name; return el('section', {className: 'frame lane'}, name) })); names.forEach((name, i) => { groupsOf[i].label = name.offsetHeight }) }
   // Try narrow and wide cards and take what shows the text largest.
   const widths = phone.matches ? [164] : [184, 208, 234, 262], lay = width => { measure(width); return rows ? grid(width) : tiles() }
+  // In a small window the map may run on below, but never past the right edge.
+  const fits = b => +(!rows || b.k >= .66 || b.w * .66 <= box.width - 28)
   let best = null, width = widths[0]
-  if (groupsOf.length) { for (const w of widths) { const b = lay(w); if (!best || b.k > best.k) { best = b; width = w } } best = lay(width) }
+  if (groupsOf.length) { for (const w of widths) { const b = lay(w); if (!best || fits(b) > fits(best) || fits(b) === fits(best) && b.k > best.k) { best = b; width = w } } best = lay(width) }
   // Columns and rows move apart until the map fills the window.
   if (rows && best) {
     const k = Math.min(1.25, Math.max(.66, scale(best.w + 28, best.h + 28))), gaps = best.heads.length - 1, more = gaps ? Math.max(0, Math.min(320, ((box.width - 28) / k - best.w) / gaps)) : 0
@@ -382,36 +399,27 @@ view.addEventListener('click', e => { if (!moved && sel && !e.target.closest('.c
 // Tabbing to a card outside the view must not scroll the clipped box; bring it in with the camera instead.
 view.addEventListener('scroll', () => { view.scrollLeft = view.scrollTop = 0 })
 $('in').onclick = () => { grab(); glide(); zoom(1.3) }; $('out').onclick = () => { grab(); glide(); zoom(1 / 1.3) }; $('fit').onclick = () => { glide(); fit(true); held = true }; $('x').onclick = () => { const n = sel; pick(null); n.el.focus({preventScroll: true}) }
-// Escape closes what was opened last: the examples, then the card, then the panel.
-addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if ($('ask').classList.contains('open')) $('ask').classList.remove('open'); else if (sel && !$('output').inert) $('x').click(); else if (!$('dock').hidden) panel(false) })
+addEventListener('keydown', e => { if (e.key === 'Escape' && sel) $('x').click() })
 
 /* ---- the panel ---- */
-// The strip above the map belongs to the same form, but its events do not pass through it.
-for (const part of [form, $('strip')]) part.addEventListener('input', e => {
+form.addEventListener('input', e => {
   if (e.target.name === 'data') show(dataName())
   else { if (e.target.name === 'done') { mark(e.target); if (sel) act() } if (['by', 'sort', 'flip'].includes(e.target.name)) save(current, r => { r.view = {by: form.by.value, sort: form.sort.value, flip: form.flip.checked} }); if (e.target.name !== 'done' || form.hide.checked) file() }
 })
 // Enter in the search box opens the best match.
 form.addEventListener('submit', e => { e.preventDefault(); const n = form.q.value.trim() && N.filter(n => n.show).sort((a, b) => b.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) - a.name.toLowerCase().includes(form.q.value.trim().toLowerCase()) || b.u - a.u)[0]; if (n && n !== sel) pick(n) })
-$('all').onclick = reset; $('clear').onclick = () => { reset(); $('menu').focus() }
-// The panel stays closed until it is needed, so the map has the whole width. On a phone it covers the page.
-function panel(open, part) {
-  $('dock').hidden = !open; $('menu').setAttribute('aria-expanded', open); $('top').inert = $('output').inert = open && phone.matches
-  if (!open) return $('menu').focus()
-  if (part) { fold(part, false); part.scrollIntoView({block: 'nearest'}); part.querySelector('legend button').focus() } else $('dock-x').focus()
-}
-$('menu').onclick = () => panel($('dock').hidden); $('dock-x').onclick = () => panel(false); $('tasks').onclick = () => panel(true, $('todo'))
-phone.addEventListener('change', () => { $('top').inert = $('output').inert = phone.matches && !$('dock').hidden })
-// Every part of the panel folds.
+$('all').onclick = reset; $('clear').onclick = () => { reset(); form.q.focus() }
+// Every part of the panel folds. On a phone they start folded and one is open at a time, so the map keeps its room.
 const parts = [...form.querySelectorAll('fieldset')], FOLD = 'knowledge-map-folded'
 function fold(part, shut) { part.classList.toggle('shut', shut); part.querySelector('legend button').setAttribute('aria-expanded', !shut) }
-function folds() { let shut = innerHeight < 1000 ? ['by', 'take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, shut.includes(p.dataset.part)) }
+function folds() { let shut = innerHeight < 1000 ? ['by', 'take'] : []; try { shut = JSON.parse(localStorage.getItem(FOLD)) || shut } catch { /* as they start */ } for (const p of parts) fold(p, phone.matches || shut.includes(p.dataset.part)) }
 for (const p of parts) p.querySelector('legend button').onclick = () => {
-  fold(p, !p.classList.contains('shut'))
+  const shut = !p.classList.contains('shut'); if (phone.matches && !shut) for (const o of parts) fold(o, true)
+  fold(p, shut); if (phone.matches) return p.scrollIntoView({block: 'nearest', inline: 'nearest'})
   try { localStorage.setItem(FOLD, JSON.stringify(parts.filter(p => p.classList.contains('shut')).map(p => p.dataset.part))) } catch { /* open again next time */ }
 }
-folds()
-addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); form.q.focus() } })
+phone.addEventListener('change', folds); folds()
+addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); fold(form.q.closest('fieldset'), false); form.q.focus() } })
 
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
 const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textContent = text; $('ask-state').classList.toggle('bad', bad) }
@@ -443,7 +451,7 @@ function remember(made, id) {
 async function answer() {
   if (!kind()) return
   const asked = {kind: kind(), text: paste.value.trim()}, turn = ++busy, done = (...said) => { tell(...said); $('go').disabled = false; $('ask').setAttribute('aria-busy', false) }
-  $('ask').classList.remove('open'); $('go').disabled = true; $('ask').setAttribute('aria-busy', true); tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
+  $('go').disabled = true; $('ask').setAttribute('aria-busy', true); tell('Working. This takes a few seconds, or up to a minute for a very large repository.')
   try {
     const made = await run(paste.value, kind())
     if (turn !== busy) return
@@ -455,8 +463,6 @@ function help(text) { paste.value = text; $('as').value = ''; plan(); answer() }
 paste.addEventListener('input', plan); $('as').addEventListener('input', plan)
 // Enter starts the check. In text of several lines it adds a line, and Ctrl+Enter starts.
 paste.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && (e.ctrlKey || e.metaKey || !paste.value.trim().includes('\n'))) { e.preventDefault(); answer() } })
-$('ask').addEventListener('focusin', () => $('ask').classList.add('open'))
-$('ask').addEventListener('focusout', e => { if (!$('ask').contains(e.relatedTarget)) $('ask').classList.remove('open') })
 $('ask').addEventListener('submit', e => { e.preventDefault(); answer() })
 $('ask').addEventListener('click', e => { if (e.target.dataset.try) help(e.target.dataset.try) })
 plan()
