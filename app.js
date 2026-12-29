@@ -73,6 +73,7 @@ function load() {
   choices(); arrange(db.maps.get(current)?.view); kept(); $('again').hidden = !set.share; $('edges').replaceChildren(); $('cards').replaceChildren()
   const last = set.kinds.length - 1, tint = i => i === last && last ? 3 : i % 3
   $('kinds').replaceChildren(...set.kinds.map((k, i) => el('label', {className: 'k' + tint(i)}, el('input', {type: 'checkbox', name: 'keep', value: i, checked: true}), k.name, el('small', {textContent: set.items.filter(n => n.kind === i).length}))))
+  for (const box of $('kinds').querySelectorAll('input')) box.setAttribute('form', 'controls')
   N = set.items.map((item, nth) => ({...item, nth, end: item.kind === last && last > 0, tint: tint(item.kind), u: 0, x: 0, y: 0, w: 0, h: 0}))
   const at = new Map(N.map(n => [n.id, n]))
   L = N.flatMap(b => b.from.map(id => ({a: at.get(id), b})))
@@ -385,8 +386,9 @@ $('in').onclick = () => { grab(); glide(); zoom(1.3) }; $('out').onclick = () =>
 addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if ($('ask').classList.contains('open')) $('ask').classList.remove('open'); else if (sel && !$('output').inert) $('x').click(); else if (!$('dock').hidden) panel(false) })
 
 /* ---- the panel ---- */
-form.addEventListener('input', e => {
-  if (e.target.name === 'data') { if (phone.matches) panel(false); show(dataName()) }
+// The strip above the map belongs to the same form, but its events do not pass through it.
+for (const part of [form, $('strip')]) part.addEventListener('input', e => {
+  if (e.target.name === 'data') show(dataName())
   else { if (e.target.name === 'done') { mark(e.target); if (sel) act() } if (['by', 'sort', 'flip'].includes(e.target.name)) save(current, r => { r.view = {by: form.by.value, sort: form.sort.value, flip: form.flip.checked} }); if (e.target.name !== 'done' || form.hide.checked) file() }
 })
 // Enter in the search box opens the best match.
@@ -409,7 +411,7 @@ for (const p of parts) p.querySelector('legend button').onclick = () => {
   try { localStorage.setItem(FOLD, JSON.stringify(parts.filter(p => p.classList.contains('shut')).map(p => p.dataset.part))) } catch { /* open again next time */ }
 }
 folds()
-addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); panel(true, form.q.closest('fieldset')); form.q.focus() } })
+addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input:not([type=checkbox]),textarea,select,dialog')) { e.preventDefault(); form.q.focus() } })
 
 /* ---- help for developers: one box, and the page works out what was pasted ---- */
 const paste = $('paste'), tell = (text, bad = false) => { $('ask-state').textContent = text; $('ask-state').classList.toggle('bad', bad) }

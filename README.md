@@ -29,12 +29,12 @@ Paste one of these into the box at the top, or click an example below it. The pa
 
 ## The map and its panel
 
-The map takes the whole width. **Maps and filters** above it opens a panel beside it, and **To do** opens the same panel at the list of steps. Escape closes it. On a phone the panel covers the page until you pick something or close it.
+The map takes the whole width. The panel above it switches between maps, finds a word (press `/` to jump there), shows or hides a kind of card and groups the map. **To do** and **More** open the rest beside the map. Escape closes it.
 
-- **Map.** Switch between maps or open a saved check, which works offline too. **Check again** asks for a fresh one. **History** lists what changed.
 - **To do.** The steps in the map, with the most urgent on top. Tick what is done and the bar moves. Click a step to see its card. Each tick is saved at once.
-- **Filter.** Find a word (press `/` to jump there), or show one kind, area, urgency or effort. **Hide what is done** takes away finished steps together with the problems they solve.
-- **Arrange.** Group and sort, as described below.
+- **Map.** Add your own data. A saved check works offline too, and **Check again** asks for a fresh one. **History** lists what changed.
+- **More filters.** Show one area, urgency or effort. **Hide what is done** takes away finished steps together with the problems they solve.
+- **Order.** Sort, as described below.
 - **Take with you.** Copy the to-do list as text for a GitHub issue, copy the link, or download the map as a CSV file.
 
 Click a card to light up everything it stands on and everything it feeds. Its description opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked there too, and **Next to do** opens the next one.

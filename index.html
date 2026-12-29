@@ -37,27 +37,22 @@
   <p id="ask-state" class="state" role="status"></p>
 </form>
 </header>
-<aside id="dock" aria-label="Maps and filters" hidden>
-  <div class="shutter"><h2>Maps and filters</h2><button type="button" id="dock-x" class="main">Close</button></div>
+<aside id="dock" aria-label="More" hidden>
+  <div class="shutter"><h2>More</h2><button type="button" id="dock-x" class="main">Close</button></div>
   <form id="controls">
     <fieldset class="node" data-part="data"><legend><button type="button">Map</button></legend>
-      <div class="row"><select name="data" aria-label="Map"></select>
-      <button type="button" id="edit" class="main" title="Use your own data">Add yours</button></div>
       <p id="kept" role="status"></p>
-      <div class="takes"><button type="button" id="history" class="main">History</button><button type="button" id="again" class="main">Check again</button><button type="button" id="sync" class="main">Connect Supabase</button></div>
+      <div class="takes"><button type="button" id="edit" class="main" title="Use your own data">Add yours</button><button type="button" id="history" class="main">History</button><button type="button" id="again" class="main">Check again</button><button type="button" id="sync" class="main">Connect Supabase</button></div>
     </fieldset>
     <fieldset class="node" data-part="done" id="todo"><legend><button type="button">To do</button></legend>
       <p id="progress" role="status"></p><progress id="bar" aria-labelledby="progress"></progress>
       <div id="steps"></div>
     </fieldset>
-    <fieldset class="node" data-part="q"><legend><button type="button">Filter</button></legend>
-      <input type="search" name="q" placeholder="Type a word, or press /" autocomplete="off" enterkeyhint="search" aria-label="Find in names and descriptions">
-      <div id="kinds"></div>
+    <fieldset class="node" data-part="q" id="finer"><legend><button type="button">More filters</button></legend>
       <div id="only"></div>
       <label id="hide"><input type="checkbox" name="hide">hide what is done</label>
     </fieldset>
-    <fieldset class="node" data-part="by"><legend><button type="button">Arrange</button></legend>
-      <label class="pair">Group <select name="by"></select></label>
+    <fieldset class="node" data-part="by"><legend><button type="button">Order</button></legend>
       <label class="pair">Sort <select name="sort"></select></label>
       <label><input type="checkbox" name="flip">reverse order</label>
     </fieldset>
@@ -71,18 +66,27 @@
 <main id="output" class="node">
   <div class="head">
     <div class="name-of"><h2 id="title">Map</h2><span id="count" role="status"></span><button type="button" id="clear" class="main" hidden>Clear filters</button><p id="about"></p></div>
-    <div class="tools"><button type="button" id="more" class="main" hidden>Next steps</button><button type="button" id="tasks" class="main" hidden>To do</button><button type="button" id="menu" class="main" aria-expanded="false" aria-controls="dock">Maps and filters</button>
+    <div class="tools"><button type="button" id="more" class="main" hidden>Next steps</button>
     <span class="zoom"><button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="fit">Fit</button></span></div>
   </div>
+  <div id="strip" role="group" aria-label="Panel">
+    <label>Map <select name="data" form="controls"></select></label>
+    <input type="search" name="q" form="controls" placeholder="Filter: type a word" autocomplete="off" enterkeyhint="search" aria-label="Find in names and descriptions" title="Press / to jump here">
+    <div id="kinds" role="group" aria-label="Show"></div>
+    <label>Group <select name="by" form="controls"></select></label>
+    <span class="ends"><button type="button" id="tasks" class="main" hidden>To do</button><button type="button" id="menu" class="main" aria-expanded="false" aria-controls="dock">More</button></span>
+  </div>
+  <div class="stage">
   <div id="view">
     <div id="world"><div id="frames"></div><svg id="edges" aria-hidden="true"></svg><div id="cards"></div></div>
     <div id="none" hidden><p>Nothing matches.</p><button type="button" id="all" class="main">Show all cards</button></div>
   </div>
-  <div class="key"><b>How to read</b><span><i class="small"></i><i></i>size = number of links</span><span><i class="stem"></i>leads to</span><span><i class="star"></i>star = end of a path, or done</span><p id="hint">Click a card to follow its lines, then move with the arrow keys.</p></div>
   <aside id="info" class="node" hidden aria-live="polite">
     <div class="bar"><h2 id="i-t"></h2><button type="button" id="x">Close</button></div>
     <div class="body"><h3 id="i-n"></h3><p id="i-d"></p><dl id="i-f"></dl><div id="i-a"></div><div id="i-o"></div><div id="i-l"></div></div>
   </aside>
+  </div>
+  <div class="key"><b>How to read</b><span><i class="small"></i><i></i>size = number of links</span><span><i class="stem"></i>leads to</span><span><i class="star"></i>star = end of a path, or done</span><p id="hint">Click a card to follow its lines, then move with the arrow keys.</p></div>
 </main>
 <dialog id="next" class="node sheet" aria-labelledby="next-t">
   <form method="dialog">

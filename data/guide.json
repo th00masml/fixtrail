@@ -16,12 +16,12 @@
 {"id": "14", "name": "A new key, kept outside", "kind": 1, "area": 1, "text": "Replace the key at its provider first. Then read the new one from an environment variable: const apiKey = process.env.API_KEY", "from": ["13"]},
 {"id": "15", "name": "Program still works", "kind": 2, "area": 1, "text": "It runs with the new key, and the old key is no longer in the code. Tick the step in the To do list: the button then says 1 of 4.", "from": ["14"]},
 {"id": "16", "name": "Only deleting the key", "kind": 3, "area": 1, "text": "The old value stays in the history of the repository. Replace the key at its provider.", "from": ["15"]},
-{"id": "17", "name": "5. Check again", "kind": 0, "area": 2, "text": "A tick is only your note. To confirm the fix, paste the corrected code and check it again. For a repository, push the change and press Maps and filters, then Check again: it shows what is gone and what is new.", "from": []},
+{"id": "17", "name": "5. Check again", "kind": 0, "area": 2, "text": "A tick is only your note. To confirm the fix, paste the corrected code and check it again. For a repository, push the change and press More, then Check again: it shows what is gone and what is new.", "from": []},
 {"id": "18", "name": "Down to 10 cards", "kind": 1, "area": 2, "text": "With only the key line corrected, the sample gives 10 cards instead of 13, and three steps are left.", "from": ["17"]},
 {"id": "19", "name": "Problem is gone", "kind": 2, "area": 2, "text": "The mistake is no longer on the map. When none are left, the page says No known mistakes found.", "from": ["18"]},
 {"id": "20", "name": "An empty list as proof", "kind": 3, "area": 2, "text": "The review knows about twenty mistakes and does not see errors in the logic. In a repository it reads the 24 largest code files.", "from": ["19"], "links": [["What the review can and cannot do", "https://github.com/th00masml/knowledge-map#what-the-review-can-and-cannot-do"]]},
 {"id": "21", "name": "6. Keep the result", "kind": 0, "area": 2, "text": "Checks and ticks are saved in this browser by themselves. To keep a map elsewhere, press History, then Save a copy. Copy to-do list gives you the steps as text for a GitHub issue.", "from": []},
 {"id": "22", "name": "Moving to a new computer", "kind": 1, "area": 2, "text": "Open the page there, press History, then Load a copy, and choose the saved file.", "from": ["21"]},
-{"id": "23", "name": "The file is saved", "kind": 2, "area": 2, "text": "The page says Saved to your downloads. After loading, the map is in the list under Maps and filters.", "from": ["22"]},
+{"id": "23", "name": "The file is saved", "kind": 2, "area": 2, "text": "The page says Saved to your downloads. After loading, the map is in the Map list above the map.", "from": ["22"]},
 {"id": "24", "name": "Clearing browser data", "kind": 3, "area": 2, "text": "It deletes the maps saved in this browser. Save a copy of what matters first.", "from": ["23"]}
 ]}
