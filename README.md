@@ -37,7 +37,9 @@ Paste one of these into the box at the top, or click an example below it. The pa
 
 Click a card to light up everything it stands on and everything it feeds. The panel opens where it does not cover that path. The left and right arrow keys follow the lines, and up and down go through the column. A step can be ticked in its own panel too, and **Next to do** opens the next one.
 
-Click a heading to fold that part. The page remembers it.
+The columns of the map are the kinds of cards and the rows are the areas. Click the name of a row to fold it to one line, so the rest gets larger. A search looks into folded rows too.
+
+Click a heading in the panel to fold that part. The page remembers it.
 
 ## What is saved
 
@@ -147,7 +149,7 @@ Plain HTML, CSS and JavaScript, with no dependencies, no build step and no serve
 - [sort.js](sort.js) puts cards in order and in groups.
 - [actions.js](actions.js) makes the files, the prompt, the badge and the comparison with the last check.
 - [table.js](table.js) reads and writes tables.
-- [app.js](app.js) lays out the cards, using the number of frames per row that gives the largest text.
+- [app.js](app.js) lays out the cards, trying several widths and arrangements and keeping the one with the largest text.
 
 ```
 python -m http.server 8000

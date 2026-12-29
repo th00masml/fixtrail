@@ -99,9 +99,11 @@ input[name=flip]{--c:var(--mute)}
 #edges path{fill:none;stroke:var(--c);stroke-width:1.4;opacity:.45;vector-effect:non-scaling-stroke;transition:opacity .2s}
 #none{position:absolute;inset:40% 20px auto;text-align:center;color:var(--mute)}#none button{margin-top:12px;color:var(--text)}
 .frame{position:absolute;border:1px solid #4b4f4e;border-radius:9px;background:#2e3030}
-.frame div{display:flex;align-items:baseline;gap:14px;padding:11px 20px 0}
+.name{display:flex;align-items:baseline;gap:14px;width:100%;padding:11px 20px 8px;border-radius:9px;text-align:left}
+button.name::before{content:"";flex:none;width:7px;height:7px;margin:0 -3px 3px 0;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.shut button.name::before{transform:rotate(-45deg)}button.name:hover::before{border-color:var(--text)}button.name:hover p{color:var(--text)}
+.lane .name{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;width:182px;padding:13px 6px 12px 16px}.lane .name h3{font-size:18px;line-height:1.25;white-space:normal;overflow-wrap:break-word}.lane .name p{grid-column:2;font-size:13.5px;line-height:1.35;white-space:normal}
 .frame h3{font-size:21px;letter-spacing:-.02em;white-space:nowrap}
-.frame h4{position:absolute;margin:0;display:flex;align-items:center;gap:7px;font:14.5px/18px var(--mono);color:var(--c)}
+#frames h4{position:absolute;white-space:nowrap;margin:0;display:flex;align-items:center;gap:7px;font:14.5px/18px var(--mono);color:var(--c)}
 .frame p{min-width:0;font:15px/1.5 var(--sans);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card{position:absolute;left:0;top:0;width:var(--card,258px);min-height:40px;padding:7px 13px;display:flex;align-items:center;text-align:left;font:16.5px/1.25 var(--sans);background:#383b3b;border:1px solid #5a5f5d;border-radius:5px;transition:opacity .2s,border-color .2s,background .2s}
 .card span{flex:1;min-width:0;overflow-wrap:break-word}

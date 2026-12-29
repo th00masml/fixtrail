@@ -106,7 +106,7 @@ function mark(box) {
   save(current, r => { const d = new Set(r.done); d[box.checked ? 'add' : 'delete'](box.value); r.done = [...d] }, {what: `${box.checked ? 'Done' : 'Not done'}: ${box.value}`})
 }
 // Shows a map from the list; every way of changing the map goes through here.
-function show(name) { pick(null); menu(name); load(); reset(); history.replaceState(null, '', '#' + address()); wire() }
+function show(name) { pick(null); menu(name); load(); folded.clear(); reset(); history.replaceState(null, '', '#' + address()); wire() }
 const address = () => set.answer ? set.share || '' : dataName()
 
 const view = $('view'), phone = matchMedia('(max-width:820px)'), still = matchMedia('(prefers-reduced-motion:reduce)')
@@ -131,21 +131,26 @@ function columns(items, by) {
   return out
 }
 
+const SIDE = 196, folded = new Set() // Room for the names of the rows, and the groups folded now.
 function file(animate = true) {
   const s = Object.fromEntries(new FormData(form)), keep = new FormData(form).getAll('keep'), words = s.q.toLowerCase().split(/\s+/).filter(Boolean)
   const only = Object.entries(s).filter(([name, v]) => name.startsWith('only:') && v).map(([name, v]) => name === 'only:Area' ? n => String(n.area) === v : n => n.facts?.[name.slice(5)] === v), gone = s.hide ? finished(set, T, done) : new Set()
   for (const n of N) n.show = keep.includes(String(n.kind)) && words.every(w => n.find.includes(w)) && only.every(ok => ok(n)) && !gone.has(n.id)
   $('clear').hidden = !words.length && !only.length && !s.hide && keep.length === set.kinds.length
-  if (sel && !sel.show) pick(null)
   const order = sorter(s.sort.replace(/^fact:/, ''), set.facts, !!s.flip), lanes = s.by === 'area' || s.by.startsWith('fact:'), filed = lanes && s.by !== 'area' ? groups(set.facts.find(f => 'fact:' + f.name === s.by), N) : FILE[s.by]()
+  // A search looks into folded groups too.
+  const shut = g => lanes && folded.has(g.name) && !words.length, all = N.filter(n => n.show).length
+  const counts = filed.map(g => N.filter(n => n.show && g.has(n)).length)
+  for (const g of filed) if (shut(g)) for (const n of N) if (g.has(n)) n.show = false
+  if (sel && !sel.show) pick(null)
   // A card is as tall as its name needs, so no name is cut. Hidden cards have no height, so show them first.
   for (const n of N) n.el.hidden = !n.show
   const pairs = L.map(l => [l.a, l.b]), top = lanes ? 54 : 58, box = view.getBoundingClientRect()
-  const groupsOf = filed.map(g => {
+  const groupsOf = filed.map((g, i) => {
     let items = N.filter(n => n.show && g.has(n)).sort((a, b) => (lanes && a.kind - b.kind) || (s.sort === 'lines' ? a.nth - b.nth : order(a, b)))
     if (lanes && s.sort === 'lines') items = untangle(set.kinds.map((_, k) => items.filter(n => n.kind === k)).filter(c => c.length), pairs).flatMap(c => s.flip ? c.toReversed() : c)
-    return {...g, items, cols: columns(items, s.by)}
-  }).filter(g => g.items.length)
+    return {...g, items, cols: columns(items, s.by), count: counts[i], shut: shut(g)}
+  }).filter(g => g.count)
   const frame = g => {
     const {items, cols} = g, heads = []; let x = 20, h = 0
     for (const c of cols) {
@@ -157,39 +162,60 @@ function file(animate = true) {
       }
       x += Math.max(...c.map(n => n.w)) + (phone.matches ? 34 : 52); h = Math.max(h, y)
     }
-    return {...g, items, heads, w: Math.max(x - (phone.matches ? 14 : 32), 270), h: h + 10}
+    return {...g, items, heads, w: Math.max(x - (phone.matches ? 14 : 32), phone.matches ? 402 : 270), h: g.shut ? 48 : h + 10}
   }
-  // Try narrow and wide cards, and every number of frames per row, and take what shows the text largest.
-  const lay = width => {
-    $('cards').style.setProperty('--card', width + 'px')
-    for (const n of N) if (n.show) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight }
+  const measure = width => { $('cards').style.setProperty('--card', width + 'px'); for (const n of N) if (n.show) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight } }
+  const scale = (w, h) => Math.min(box.width / w, box.height / h)
+  // Frames side by side: try every number of them per row.
+  const tiles = () => {
     const frames = groupsOf.map(frame); let best = null
-  for (let per = 1; per <= (phone.matches ? 1 : Math.max(1, frames.length)); per++) {
-    let y = 0, w = 0; const at = []
-    for (let i = 0; i < frames.length; i += per) {
-      const row = frames.slice(i, i + per); let x = 0
-      for (const g of row) { at.push([x, y]); x += g.w + 26 }
-      w = Math.max(w, x - 26); y += Math.max(...row.map(g => g.h)) + 26
+    for (let per = 1; per <= (phone.matches ? 1 : Math.max(1, frames.length)); per++) {
+      let y = 0, w = 0; const at = []
+      for (let i = 0; i < frames.length; i += per) {
+        const row = frames.slice(i, i + per); let x = 0
+        for (const g of row) { at.push([x, y]); x += g.w + 26 }
+        w = Math.max(w, x - 26); y += Math.max(...row.map(g => g.h)) + 26
+      }
+      const k = scale(w, y - 26)
+      if (!best || k > best.k) best = {k, w, h: y - 26, heads: [], frames: frames.map((g, i) => ({...g, x: at[i][0], y: at[i][1]}))}
     }
-    const k = Math.min(box.width / w, box.height / (y - 26))
-    if (!best || k > best.k) best = {k, at, w, h: y - 26, frames, width}
-  }
     return best
   }
-  let best = null
-  for (const width of phone.matches ? [164] : [176, 204, 230, 258]) { const b = lay(width); if (b && (!best || b.k > best.k)) best = b }
-  if (best) best = lay(best.width)
+  // One grid for all: kinds are the columns and are named once, areas are the rows with their names on the left.
+  const grid = width => {
+    const gap = width < 176 ? 36 : 52, used = set.kinds.map((_, k) => k).filter(k => groupsOf.some(g => g.items.some(n => n.kind === k))), at = k => SIDE + used.indexOf(k) * (width + gap), w = SIDE + used.length * (width + gap) - gap + 18
+    let y = 30
+    const frames = groupsOf.map(g => {
+      let h = g.label
+      for (const k of used) { let top = 12; for (const n of g.items) if (n.kind === k && n.show) { n.gx = at(k); n.gy = top; top += n.h + 9 } h = Math.max(h, top + 3) }
+      const f = {...g, heads: [], x: 0, y, w, h, lane: true}; y += h + 10; return f
+    })
+    return {k: scale(w, y - 10), w, h: y - 10, frames, heads: used.map(k => ({x: at(k), y: 0, kind: k}))}
+  }
+  // The name of a group folds it to one line.
+  const names = groupsOf.map(g => {
+    const about = g.shut ? `${g.count} cards` : g.about
+    return lanes ? el('button', {type: 'button', className: 'name', ariaExpanded: !g.shut, title: g.shut ? 'Show these cards' : 'Fold', onclick: () => { if (moved) return; folded.has(g.name) ? folded.delete(g.name) : folded.add(g.name); file(); [...$('frames').querySelectorAll('.name')].find(b => b.dataset.name === g.name)?.focus({preventScroll: true}) }}, el('h3', {textContent: g.name}), el('p', {textContent: about}))
+      : el('div', {className: 'name'}, el('h3', {textContent: g.name}), el('p', {textContent: about}))
+  })
+  const rows = lanes && !phone.matches
+  if (rows) { $('frames').replaceChildren(...names.map((name, i) => { name.dataset.name = groupsOf[i].name; return el('section', {className: 'frame lane'}, name) })); names.forEach((name, i) => { groupsOf[i].label = name.offsetHeight }) }
+  // Try narrow and wide cards and take what shows the text largest.
+  const widths = phone.matches ? [164] : [148, 176, 204, 230, 258], lay = width => { measure(width); return rows ? grid(width) : tiles() }
+  let best = null, width = widths[0]
+  if (groupsOf.length) { for (const w of widths) { const b = lay(w); if (!best || b.k > best.k) { best = b; width = w } } best = lay(width) }
   const frames = best?.frames || []
   size = best || {w: 1, h: 1}
-  frames.forEach((g, i) => { [g.x, g.y] = best.at[i]; for (const n of g.items) { n.tx = g.x + n.gx; n.ty = g.y + n.gy } })
-  $('frames').replaceChildren(...frames.map(g => {
-    const f = el('section', {className: 'frame'}, el('div', {}, el('h3', {textContent: g.name}), el('p', {textContent: g.about})),
-      ...g.heads.map(t => { const e = el('h4', {className: 'k' + (t.kind === set.kinds.length - 1 && t.kind ? 3 : t.kind % 3), textContent: set.kinds[t.kind].name}); e.style.cssText = `left:${t.x}px;top:${t.y}px`; return e }))
+  for (const g of frames) for (const n of g.items) { n.tx = g.x + n.gx; n.ty = g.y + n.gy }
+  const title = t => { const e = el('h4', {className: 'k' + (t.kind === set.kinds.length - 1 && t.kind ? 3 : t.kind % 3), textContent: set.kinds[t.kind].name}); e.style.cssText = `left:${t.x}px;top:${t.y}px`; return e }
+  $('frames').replaceChildren(...(best?.heads || []).map(title), ...frames.map((g, i) => {
+    names[i].dataset.name = g.name
+    const f = el('section', {className: `frame${g.lane ? ' lane' : ''}${g.shut ? ' shut' : ''}`}, names[i], ...g.heads.map(title))
     f.style.cssText = `left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px`; return f
   }))
   const shown = N.filter(n => n.show)
   $('count').textContent = shown.length === N.length ? `${N.length} cards` : `${shown.length} of ${N.length} cards`
-  $('none').hidden = shown.length > 0
+  $('none').hidden = all > 0
   for (const l of L) l.el.style.display = l.a.show && l.b.show ? '' : 'none'
   travel(shown, animate && !still.matches); fit()
 }
@@ -288,7 +314,7 @@ function act() {
     act(); $('i-a').firstElementChild.focus(); if (form.hide.checked) file()
   }}), ...next ? [el('button', {type: 'button', className: 'main', textContent: 'Next to do', onclick: () => { const n = N.find(n => n.id === next.id); if (!n.show) reset(); pick(n); $('i-a').lastElementChild.focus() }})] : [])
 }
-function reset() { form.q.value = ''; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; for (const c of $('only').querySelectorAll('select')) c.value = ''; form.hide.checked = false; file() }
+function reset() { folded.clear(); form.q.value = ''; for (const c of $('kinds').querySelectorAll('input')) c.checked = true; for (const c of $('only').querySelectorAll('select')) c.value = ''; form.hide.checked = false; file() }
 
 /* ---- camera ---- */
 function draw() {
