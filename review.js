@@ -165,8 +165,8 @@ export function guess(text) {
   if (!text) return {kind: ''}
   if (/^@@ -\d/m.test(text)) return {kind: 'code'}
   if (/^\s+at .+[:(]|^Traceback \(most recent|^\s+File ".+", line \d+|^panic: /m.test(text)) return {kind: 'error'}
-  const lines = text.split('\n').filter(l => l.trim()), codelike = lines.filter(l => /[;{}]\s*$|=>|^\s*(?:def|class|import|from|const|let|var|function|return|if|for|while|try|except|public|private|func|package)\b.*[(:={.;]|^\s*\w[\w.]*\s*=\s*\S|^\s*[\w.]+\(.*\)$/.test(l))
-  if (codelike.length >= lines.length / 2 && (lines.length > 1 || /[;{}]\s*$|=>/.test(text))) return {kind: 'code'}
+  const lines = text.split('\n').filter(l => l.trim()), codelike = lines.filter(l => /[;{}]\s*$|=>|^\s*(?:def|class|import|from|const|let|var|function|return|if|for|while|try|except|public|private|func|package)\b.*[(:={.;]|^\s*\w[\w.]*\s*=\s*\S|^\s*[\w.]+\(.*\)$|^\s*\$\w+\s*=|(?:::|->)\w+\(/.test(l))
+  if (codelike.length >= lines.length / 2 && (lines.length > 1 || /[;{}]\s*$|=>|^\s*(?:const|let|var|def|function|import|return)\b.*[=(]|\$\w+\s*=|(?:::|->|\.)\w+\(.*\)\s*$|^\s*\w+\(.*\)\s*$/.test(text))) return {kind: 'code'}
   if (/error|exception|\bfail(?:ed|ure)?\b|\bcannot\b|can't|\bundefined\b|\bfatal\b|denied|not found|refused|timed? ?out|unexpected|unable to|segmentation|\bE[A-Z]{4,}\b/i.test(text)) return {kind: 'error'}
   return {kind: 'find'}
 }

@@ -56,3 +56,11 @@ test('files that guard the door are read before the largest ones', () => {
   const first = sources(tree).slice(0, 3).map(f => f.path)
   assert.ok(first.includes('src/auth.js') && first.includes('app/Http/Controllers/PaymentController.php'), first.join(' '))
 })
+
+test('one line of code is code, a few words are a search', async () => {
+  const {guess} = await import('./review.js')
+  for (const line of ['const password = "Protest2026!x"', 'const a = 1 // nie używaj eval(x)', 'User::whereRaw("id = $id")', '$key = md5($url)', 'el.innerHTML = DOMPurify.sanitize(x)', 'eval($_GET["x"])', '$db->query("SELECT * FROM users WHERE id = $id")'])
+    assert.equal(guess(line).kind, 'code', line)
+  for (const words of ['react hooks tutorial', 'password manager in rust', 'how to use eval safely', 'laravel whereRaw usage', 'name = value pairs in ini files'])
+    assert.equal(guess(words).kind, 'find', words)
+})

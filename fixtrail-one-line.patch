@@ -1,0 +1,31 @@
+diff --git a/review.js b/review.js
+index d2311ae..f7b9285 100644
+--- a/review.js
++++ b/review.js
+@@ -165,8 +165,8 @@ export function guess(text) {
+   if (!text) return {kind: ''}
+   if (/^@@ -\d/m.test(text)) return {kind: 'code'}
+   if (/^\s+at .+[:(]|^Traceback \(most recent|^\s+File ".+", line \d+|^panic: /m.test(text)) return {kind: 'error'}
+-  const lines = text.split('\n').filter(l => l.trim()), codelike = lines.filter(l => /[;{}]\s*$|=>|^\s*(?:def|class|import|from|const|let|var|function|return|if|for|while|try|except|public|private|func|package)\b.*[(:={.;]|^\s*\w[\w.]*\s*=\s*\S|^\s*[\w.]+\(.*\)$/.test(l))
+-  if (codelike.length >= lines.length / 2 && (lines.length > 1 || /[;{}]\s*$|=>/.test(text))) return {kind: 'code'}
++  const lines = text.split('\n').filter(l => l.trim()), codelike = lines.filter(l => /[;{}]\s*$|=>|^\s*(?:def|class|import|from|const|let|var|function|return|if|for|while|try|except|public|private|func|package)\b.*[(:={.;]|^\s*\w[\w.]*\s*=\s*\S|^\s*[\w.]+\(.*\)$|^\s*\$\w+\s*=|(?:::|->)\w+\(/.test(l))
++  if (codelike.length >= lines.length / 2 && (lines.length > 1 || /[;{}]\s*$|=>|^\s*(?:const|let|var|def|function|import|return)\b.*[=(]|\$\w+\s*=|(?:::|->|\.)\w+\(.*\)\s*$|^\s*\w+\(.*\)\s*$/.test(text))) return {kind: 'code'}
+   if (/error|exception|\bfail(?:ed|ure)?\b|\bcannot\b|can't|\bundefined\b|\bfatal\b|denied|not found|refused|timed? ?out|unexpected|unable to|segmentation|\bE[A-Z]{4,}\b/i.test(text)) return {kind: 'error'}
+   return {kind: 'find'}
+ }
+diff --git a/review.test.js b/review.test.js
+index 2302a96..5eb82f5 100644
+--- a/review.test.js
++++ b/review.test.js
+@@ -56,3 +56,11 @@ test('files that guard the door are read before the largest ones', () => {
+   const first = sources(tree).slice(0, 3).map(f => f.path)
+   assert.ok(first.includes('src/auth.js') && first.includes('app/Http/Controllers/PaymentController.php'), first.join(' '))
+ })
++
++test('one line of code is code, a few words are a search', async () => {
++  const {guess} = await import('./review.js')
++  for (const line of ['const password = "Protest2026!x"', 'const a = 1 // nie używaj eval(x)', 'User::whereRaw("id = $id")', '$key = md5($url)', 'el.innerHTML = DOMPurify.sanitize(x)', 'eval($_GET["x"])', '$db->query("SELECT * FROM users WHERE id = $id")'])
++    assert.equal(guess(line).kind, 'code', line)
++  for (const words of ['react hooks tutorial', 'password manager in rust', 'how to use eval safely', 'laravel whereRaw usage', 'name = value pairs in ini files'])
++    assert.equal(guess(words).kind, 'find', words)
++})
