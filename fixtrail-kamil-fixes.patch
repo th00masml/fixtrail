@@ -50,7 +50,7 @@ index a27e9b8..61ef6b9 100644
    'Certificate checks are switched off': ['About an hour', SO(61691212, 'Node.js: self signed certificate'), SO(25981703, 'Python: certificate verify failed'), ruff('request-with-no-cert-validation')],
    'Old hash function (MD5 or SHA-1)': ['About an hour', SO(401656, 'Secure hash and salt for passwords'), read('Troy Hunt: what hashing a password means', 'https://www.troyhunt.com/we-didnt-encrypt-your-password-we-hashed-it-heres-what-that-means/'), ruff('hashlib-insecure-hash-function')],
 diff --git a/review.js b/review.js
-index 7f15e7f..d2311ae 100644
+index 7f15e7f..f7b9285 100644
 --- a/review.js
 +++ b/review.js
 @@ -9,26 +9,35 @@ const language = path => { const ext = path.split('.').pop().toLowerCase(); retu
@@ -153,12 +153,23 @@ index 7f15e7f..d2311ae 100644
  
  // What a repository should have around its code. A check gives undefined when it does not apply.
  export function project({repo, tree, pkg, now = Date.now()}) {
+@@ -131,8 +165,8 @@ export function guess(text) {
+   if (!text) return {kind: ''}
+   if (/^@@ -\d/m.test(text)) return {kind: 'code'}
+   if (/^\s+at .+[:(]|^Traceback \(most recent|^\s+File ".+", line \d+|^panic: /m.test(text)) return {kind: 'error'}
+-  const lines = text.split('\n').filter(l => l.trim()), codelike = lines.filter(l => /[;{}]\s*$|=>|^\s*(?:def|class|import|from|const|let|var|function|return|if|for|while|try|except|public|private|func|package)\b.*[(:={.;]|^\s*\w[\w.]*\s*=\s*\S|^\s*[\w.]+\(.*\)$/.test(l))
+-  if (codelike.length >= lines.length / 2 && (lines.length > 1 || /[;{}]\s*$|=>/.test(text))) return {kind: 'code'}
++  const lines = text.split('\n').filter(l => l.trim()), codelike = lines.filter(l => /[;{}]\s*$|=>|^\s*(?:def|class|import|from|const|let|var|function|return|if|for|while|try|except|public|private|func|package)\b.*[(:={.;]|^\s*\w[\w.]*\s*=\s*\S|^\s*[\w.]+\(.*\)$|^\s*\$\w+\s*=|(?:::|->)\w+\(/.test(l))
++  if (codelike.length >= lines.length / 2 && (lines.length > 1 || /[;{}]\s*$|=>|^\s*(?:const|let|var|def|function|import|return)\b.*[=(]|\$\w+\s*=|(?:::|->|\.)\w+\(.*\)\s*$|^\s*\w+\(.*\)\s*$/.test(text))) return {kind: 'code'}
+   if (/error|exception|\bfail(?:ed|ure)?\b|\bcannot\b|can't|\bundefined\b|\bfatal\b|denied|not found|refused|timed? ?out|unexpected|unable to|segmentation|\bE[A-Z]{4,}\b/i.test(text)) return {kind: 'error'}
+   return {kind: 'find'}
+ }
 diff --git a/review.test.js b/review.test.js
 new file mode 100644
-index 0000000..2302a96
+index 0000000..5eb82f5
 --- /dev/null
 +++ b/review.test.js
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,66 @@
 +// node --test
 +import test from 'node:test'
 +import assert from 'node:assert/strict'
@@ -216,4 +227,12 @@ index 0000000..2302a96
 +  const tree = [{type: 'blob', path: 'src/big.js', size: 9000}, {type: 'blob', path: 'src/huge.js', size: 8000}, {type: 'blob', path: 'app/Http/Controllers/PaymentController.php', size: 300}, {type: 'blob', path: 'src/auth.js', size: 200}]
 +  const first = sources(tree).slice(0, 3).map(f => f.path)
 +  assert.ok(first.includes('src/auth.js') && first.includes('app/Http/Controllers/PaymentController.php'), first.join(' '))
++})
++
++test('one line of code is code, a few words are a search', async () => {
++  const {guess} = await import('./review.js')
++  for (const line of ['const password = "Protest2026!x"', 'const a = 1 // nie używaj eval(x)', 'User::whereRaw("id = $id")', '$key = md5($url)', 'el.innerHTML = DOMPurify.sanitize(x)', 'eval($_GET["x"])', '$db->query("SELECT * FROM users WHERE id = $id")'])
++    assert.equal(guess(line).kind, 'code', line)
++  for (const words of ['react hooks tutorial', 'password manager in rust', 'how to use eval safely', 'laravel whereRaw usage', 'name = value pairs in ini files'])
++    assert.equal(guess(words).kind, 'find', words)
 +})
