@@ -1,0 +1,219 @@
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+new file mode 100644
+index 0000000..bccd3bd
+--- /dev/null
++++ b/.github/workflows/test.yml
+@@ -0,0 +1,11 @@
++name: test
++on: [push, pull_request]
++jobs:
++  test:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++      - run: node --test
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..5a00c13
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,3 @@
++node_modules/
++.env
++.DS_Store
+diff --git a/README.md b/README.md
+index 29b6c45..81ddc23 100644
+--- a/README.md
++++ b/README.md
+@@ -103,7 +103,7 @@ A link such as `https://th00masml.github.io/fixtrail/#check/expressjs/express` o
+ It looks for about twenty well-known mistakes, such as keys in the code, queries glued from text, swallowed errors and missing tests. These are fixed rules, not a person or an AI model. They can be wrong and they miss problems in the logic, so check each finding.
+ 
+ - JavaScript, TypeScript and Python have the most rules. PHP, Java, C# and Go have a few.
+-- In a repository it reads the 24 largest code files and says how many there are. For an account it reads the 12 repositories changed last, six files in each, and leaves out forks, archived and empty ones.
++- In a repository it reads 24 code files, taking turns between those that guard the door (login, API, payments) and the largest ones, and says how many there are. For an account it reads the 12 repositories changed last, six files in each, and leaves out forks, archived and empty ones.
+ - Packages are checked when `package-lock.json` or `requirements.txt` gives exact versions.
+ - Private repositories cannot be read. Paste their code instead.
+ - GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two requests and up to three searches, an account check up to 13 requests, a comparison two for each repository.
+diff --git a/library.js b/library.js
+index a27e9b8..61ef6b9 100644
+--- a/library.js
++++ b/library.js
+@@ -13,6 +13,7 @@ const LIBRARY = {
+   'A system command built from text': ['About an hour', SO(3172470, "Meaning of shell=True in subprocess"), read('Python: subprocess', 'https://docs.python.org/3/library/subprocess.html'), read('OWASP: how the attack works', 'https://owasp.org/www-community/attacks/Command_Injection'), ruff('subprocess-popen-with-shell-equals-true')],
+   'Text put into the page as HTML': ['About an hour', SO(6234773, 'Escape HTML special characters in JavaScript'), read('web.dev: Trusted Types', 'https://web.dev/articles/trusted-types'), read('OWASP: how the attack works', 'https://owasp.org/www-community/attacks/xss/'), tool('DOMPurify', 'https://github.com/cure53/DOMPurify')],
+   'Text is run as code': ['About an hour', SO(86513, 'Why is eval a bad idea in JavaScript?'), eslint('no-eval')],
++  'Text is run as code in PHP': ['About an hour', read('PHP manual: eval', 'https://www.php.net/manual/en/function.eval.php')],
+   'Text is run as code in Python': ['About an hour', SO(1832940, "Why is using eval a bad practice?"), ruff('suspicious-eval-usage')],
+   'Certificate checks are switched off': ['About an hour', SO(61691212, 'Node.js: self signed certificate'), SO(25981703, 'Python: certificate verify failed'), ruff('request-with-no-cert-validation')],
+   'Old hash function (MD5 or SHA-1)': ['About an hour', SO(401656, 'Secure hash and salt for passwords'), read('Troy Hunt: what hashing a password means', 'https://www.troyhunt.com/we-didnt-encrypt-your-password-we-hashed-it-heres-what-that-means/'), ruff('hashlib-insecure-hash-function')],
+diff --git a/review.js b/review.js
+index 7f15e7f..d2311ae 100644
+--- a/review.js
++++ b/review.js
+@@ -9,26 +9,35 @@ const language = path => { const ext = path.split('.').pop().toLowerCase(); retu
+ export const isTest = path => /(^|\/)(tests?|specs?|__tests__|fixtures?|testdata)\/|[._-](test|spec)\.\w+$|(^|\/)test_[^/]+\.py$|Tests?\.(java|cs|kt)$/i.test(path)
+ 
+ // Each rule: what was found, why it matters, what to do, where to read more, and a pattern per language ("any" for all).
+-// raw: comments count too. quiet: skipped in tests, where such lines are usually on purpose.
++// raw: comments count too. bare: text inside strings does not count. quiet: skipped in tests, where such lines are usually on purpose.
+ const RULES = [
+   {area: 'Safety', found: 'A key or password in the code', why: 'Anyone who can read the code can use it. The value is not shown here.', fix: 'Move secrets out of the code', how: 'Replace the key at its provider first, then read it from an environment variable. Deleting the line is not enough, because the old value stays in the history.', read: ['OWASP: managing secrets', OWASP('Secrets_Management')], quiet: true, raw: true,
+-    any: /\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}|\bxox[bp]-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b\w*(?:password|passwd|secret|api_?key|access_?token)\w*["']?\s*[:=]\s*(["'])(?![^"'\n]*(?:example|change|your|xxx|test|dummy|placeholder|\*\*|[<{$ ]))[^"'\s]{8,}\1/gi},
++    any: /\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}|\bxox[bp]-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b\w*(?:password|passwd|secret|api_?key|access_?token)\w*["']?\s*[:=]\s*(["'])(?![^"'\n]*(?:example|change|your|xxx|dummy|placeholder|(?<![a-z])test(?![a-z])|\*\*|[<{$ ]))[^"'\s]{8,}\1/gi},
+   {area: 'Safety', found: 'A database query glued from text', why: 'Input from a user can change what the query does (SQL injection).', fix: 'Pass values as query parameters', how: 'Keep the query text fixed and hand the values over separately. Every database library supports this.', read: ['OWASP: SQL injection', OWASP('SQL_Injection_Prevention')],
+     js: /\b(?:query|execute|raw)\s*\(\s*(?:`[^`]*\b(?:select|insert|update|delete)\b[^`]*\$\{|["'][^"'\n]*\b(?:select|insert|update|delete)\b[^"'\n]*["']\s*\+)/gi,
+     py: /\bexecute(?:many)?\s*\(\s*(?:f["']{1,3}[^"']*\b(?:select|insert|update|delete)\b[^"']*\{|["'][^"'\n]*\b(?:select|insert|update|delete)\b[^"'\n]*["']\s*(?:%|\+|\.format))/gi,
+-    php: /\b(?:query|mysqli_query)\s*\([^;\n]*\b(?:select|insert|update|delete)\b[^;\n]*(?:\$_(?:GET|POST|REQUEST)|["']\s*\.\s*\$)/gi},
++    php: /\b(?:query|mysqli_query|DB::(?:select|insert|update|delete|statement|unprepared|raw))\s*\((?:[^;\n]*\b(?:select|insert|update|delete)\b[^;\n]*(?:\$_(?:GET|POST|REQUEST)|["']\s*\.\s*\$)|\s*"[^"\n]*\b(?:select|insert|update|delete)\b[^"\n]*\{?\$\w)|\b(?:where|orWhere|select|orderBy|having|groupBy|from)Raw\s*\((?:\s*"[^"\n]*\{?\$\w|[^;\n]*["']\s*\.\s*\$)/gi,
++    // A query built on one line and run on another: [where it is built, how it is run].
++    via: {
++      js: [/([A-Za-z_$][\w$]*)\s*\+?=\s*(?:`[^`]*\b(?:select|insert|update|delete)\b[^`]*\$\{|["'][^"'\n]*\b(?:select|insert|update|delete)\b[^"'\n]*["']\s*\+)/gi, n => `\\b(?:query|execute|raw)\\s*\\(\\s*(?:${n})(?![\\w$])`],
++      py: [/^[ \t]*(\w+)\s*\+?=\s*(?:f["']{1,3}[^"'\n]*\b(?:select|insert|update|delete)\b[^"'\n]*\{|["'][^"'\n]*\b(?:select|insert|update|delete)\b[^"'\n]*["']\s*(?:%|\+|\.format))/gim, n => `\\bexecute(?:many)?\\s*\\(\\s*(?:${n})\\b`],
++      php: [/(\$\w+)\s*\.?=\s*(?:"[^"\n]*\b(?:select|insert|update|delete)\b[^"\n]*\{?\$\w|["'][^"'\n]*\b(?:select|insert|update|delete)\b[^"'\n]*["']\s*\.\s*\$)/gi, n => `\\b(?:query|mysqli_query|DB::(?:select|insert|update|delete|statement|unprepared))\\s*\\([^;\\n]*?(?:${n})\\b`]}},
+   {area: 'Safety', found: 'A system command built from text', why: 'A crafted value can run another command.', fix: 'Run commands with a list of arguments', how: 'Give the program and each argument separately, without a shell: execFile in Node, subprocess.run([...]) in Python.', read: ['OWASP: command injection', OWASP('OS_Command_Injection_Defense')],
+     js: /\bexec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|["'][^"'\n]*["']\s*\+)/g, py: /\bshell\s*=\s*True\b|\bos\.system\s*\(/g},
+   {area: 'Safety', found: 'Text put into the page as HTML', why: 'If the text comes from a user, it can run a script in the page (XSS).', fix: 'Insert text as text', how: 'Use textContent. If you do need HTML, clean it first with a library such as DOMPurify.', read: ['OWASP: scripts in the page', OWASP('DOM_based_XSS_Prevention')],
+-    js: /\.(?:inner|outer)HTML\s*\+?=(?!=|\s*(["'`])(?:(?!\1)[^$\n])*\1\s*;?\s*$)|\bdangerouslySetInnerHTML\s*=|\bdocument\.write\s*\(/gm},
++    js: /\.(?:inner|outer)HTML\s*\+?=(?!=|\s*DOMPurify\.sanitize\s*\(|\s*(["'`])(?:(?!\1)[^$\n])*\1\s*;?\s*$)|\bdangerouslySetInnerHTML\s*=|\bdocument\.write\s*\(/gm},
+   {area: 'Safety', found: 'Text is run as code', why: 'Whoever controls the text controls the program.', fix: 'Replace running text with plain code', how: 'Use JSON.parse for data, and an object with functions for choices.', read: ['MDN: why to avoid eval', MDN('Global_Objects/eval')],
++bare: true,
+     js: /(?<![.\w])eval\s*\(|\bnew Function\s*\(/g},
+   {area: 'Safety', found: 'Text is run as code in Python', why: 'Whoever controls the text controls the program.', fix: 'Read data without running it', how: 'Use json.loads or ast.literal_eval for data, and a dictionary of functions for choices.', read: ['Python: ast.literal_eval', PY('library/ast.html')],
++bare: true,
+     py: /(?<![.\w])(?:eval|exec)\s*\(/g},
++  {area: 'Safety', found: 'Text is run as code in PHP', why: 'Whoever controls the text controls the program.', fix: 'Read data without running it', how: 'Use json_decode for data, and an array of functions for choices.', read: ['PHP: eval', 'https://www.php.net/manual/en/function.eval.php'], bare: true,
++    php: /(?<![\w>$:])eval\s*\(|\bcreate_function\s*\(/g},
+   {area: 'Safety', found: 'Certificate checks are switched off', why: 'Someone between you and the server can read and change the traffic.', fix: 'Turn certificate checks back on', how: 'For an internal server, add its certificate to the trusted ones instead of trusting everyone.', read: ['OWASP: secure connections', OWASP('Transport_Layer_Security')],
+     js: /rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\b["'\]]*\s*=(?!=)/g, py: /\bverify\s*=\s*False\b/g, go: /InsecureSkipVerify\s*:\s*true/g},
+   {area: 'Safety', found: 'Old hash function (MD5 or SHA-1)', why: 'Fine for spotting changed files, unsafe for passwords and signatures.', fix: 'Pick a hash that fits the purpose', how: 'Use Argon2id or bcrypt for passwords and SHA-256 for signatures.', read: ['OWASP: storing passwords', OWASP('Password_Storage')],
+-    js: /createHash\s*\(\s*["'](?:md5|sha1)["']/gi, py: /\bhashlib\.(?:md5|sha1)\s*\(/g, php: /(?<![\w>])(?:md5|sha1)\s*\(/g, java: /getInstance\s*\(\s*"(?:MD5|SHA-?1)"/gi, go: /\b(?:md5|sha1)\.(?:New|Sum)\b/g},
++    js: /createHash\s*\(\s*["'](?:md5|sha1)["']/gi, py: /\bhashlib\.(?:md5|sha1)\s*\(/g, php: /(?<![\w>])(?:md5|sha1)\s*\((?=[^\n]*(?:pass|pwd|token|secret|sign))|(?:pass|pwd|token|secret|sign)[^\n]*?(?<![\w>])(?:md5|sha1)\s*\(/gi, java: /getInstance\s*\(\s*"(?:MD5|SHA-?1)"/gi, go: /\b(?:md5|sha1)\.(?:New|Sum)\b/g},
+   {area: 'Safety', found: 'Data loaded in a way that can run code', why: 'A crafted file can take over the program when it is opened.', fix: 'Load data with a safe format', how: 'Use JSON, or yaml.safe_load. Open pickle files only when you made them yourself.', read: ['OWASP: loading objects', OWASP('Deserialization')],
+     py: /\bpickle\.loads?\s*\(|\byaml\.load\s*\((?![^)\n]*Safe)/g, php: /(?<![\w>])unserialize\s*\(/g},
+   {area: 'Mistakes', found: 'Errors are swallowed', why: 'When this fails, nobody finds out.', fix: 'Handle or report every error', how: 'Catch only the error you expect. Log the rest or let it go up. If ignoring it is right, say why in a comment.', read: ['MDN: try and catch', MDN('Statements/try...catch')], raw: true,
+@@ -49,13 +58,15 @@ export function review(files) {
+   const found = new Map(), add = (rule, path, line) => found.set(rule, [...(found.get(rule) || []), {path, line}])
+   for (const {path, text, nums} of files) {
+     const lang = language(path) || guessLanguage(text), test = isTest(path)
+-    const code = text.replace(lang === 'py' || lang === 'rb' ? /^[ \t]*#.*$/gm : /^[ \t]*(?:\/\/|\/?\*).*$/gm, line => ' '.repeat(line.length))
++    const {code, bare} = mask(text, lang)
+     const starts = [0]; for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1)
+     for (const rule of RULES) {
+       const pattern = rule[lang] || rule.any
+-      if (!pattern || test && rule.quiet) continue
++      if (!pattern && !rule.via?.[lang] || test && rule.quiet) continue
+       let line = 0, last = -1
+-      for (const hit of (rule.raw ? text : code).matchAll(pattern)) {
++      const via = rule.via?.[lang], names = via && [...new Set([...code.matchAll(via[0])].map(m => m[1].replace(/\$/g, '\\$')))]
++      const hits = [...(pattern ? (rule.raw ? text : rule.bare ? bare : code).matchAll(pattern) : []), ...(names?.length ? code.matchAll(new RegExp(via[1](names.join('|')), 'g')) : [])].sort((a, b) => a.index - b.index)
++      for (const hit of hits) {
+         const at = hit.index + hit[0].search(/\S/)
+         while (starts[line + 1] <= at) line++
+         if (line !== last) add(rule, path, nums ? nums[line] : line + 1)
+@@ -66,6 +77,25 @@ export function review(files) {
+   }
+   return [...found].map(([rule, places]) => ({...rule, places})).sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area))
+ }
++// Blanks out comments (code) and also what is inside strings (bare). Positions stay the same.
++export function mask(text, lang) {
++  const hash = lang === 'py' || lang === 'rb' || lang === 'php' || lang === 'other', slash = lang !== 'py' && lang !== 'rb'
++  const code = [...text], bare = [...text], blank = (out, from, to) => { for (let k = from; k < to; k++) if (out[k] !== '\n') out[k] = ' ' }
++  const star = slash ? new Set([...text.matchAll(/^[ \t]*\*.*$/gm)].map(m => m.index)) : new Set()
++  for (let i = 0; i < text.length;) {
++    const c = text[i], two = text.slice(i, i + 2)
++    if (star.has(i)) { const end = text.indexOf('\n', i), to = end < 0 ? text.length : end; blank(code, i, to); blank(bare, i, to); i = to; continue }
++    if (slash && two === '/*') { const end = text.indexOf('*/', i + 2), to = end < 0 ? text.length : end + 2; blank(code, i, to); blank(bare, i, to); i = to }
++    else if (slash && two === '//' && text[i - 1] !== ':' || hash && c === '#' && (lang !== 'php' || text[i + 1] !== '[')) { const end = text.indexOf('\n', i), to = end < 0 ? text.length : end; blank(code, i, to); blank(bare, i, to); i = to }
++    else if (c === '"' || c === "'" || c === '`') {
++      const triple = (lang === 'py') && text.startsWith(c.repeat(3), i) ? c.repeat(3) : '', quote = triple || c, long = triple || c === '`'
++      let j = i + quote.length
++      while (j < text.length && !text.startsWith(quote, j) && (long || text[j] !== '\n')) j += text[j] === '\\' ? 2 : 1
++      blank(bare, i + quote.length, Math.min(j, text.length)); i = Math.min(j + quote.length, text.length)
++    } else i++
++  }
++  return {code: code.join(''), bare: bare.join('')}
++}
+ function guessLanguage(text) {
+   if (/<\?php/.test(text)) return 'php'
+   if (/^package \w+$/m.test(text)) return 'go'
+@@ -92,8 +122,12 @@ export function pasted(text) {
+   return text.split(/^(?=diff --git |--- (?:a\/|\/dev\/null))/m).filter(p => /^@@ /m.test(p)).map(p => ({path: /^\+\+\+ (?:b\/)?(\S+)/m.exec(p)?.[1] || 'Pasted change', ...added(p.slice(p.search(/^@@ /m)))}))
+ }
+ 
+-// Picks the code worth reading: written by people, not tests, largest first.
++// Picks the code worth reading: written by people, not tests. Takes turns between files that guard the door
++// (login, API, payments) and the largest ones, because a hole is often in a small controller.
++const DOOR = /(^|[\/._-])(auth|login|logout|session|token|passw|api|routes?|controllers?|payments?|checkout|billing|webhooks?|admin|upload|middleware)/i
+ export const sources = tree => tree.filter(f => f.type === 'blob' && f.size < 2e5 && language(f.path) && !isTest(f.path) && !/(^|\/)(node_modules|vendor|third_party|dist|build|out|docs?|examples?|\.\w+)\/|\.min\.|\.d\.ts$|[._]pb[._]|generated/i.test(f.path)).sort((a, b) => b.size - a.size)
++  .reduce(([door, rest], f) => (DOOR.test(f.path) ? door : rest).push(f) && [door, rest], [[], []])
++  .reduce((door, rest) => Array.from({length: door.length + rest.length}, (_, i) => i < 2 * Math.min(door.length, rest.length) ? (i % 2 ? rest : door)[i >> 1] : (door.length > rest.length ? door : rest)[i - Math.min(door.length, rest.length)]))
+ 
+ // What a repository should have around its code. A check gives undefined when it does not apply.
+ export function project({repo, tree, pkg, now = Date.now()}) {
+diff --git a/review.test.js b/review.test.js
+new file mode 100644
+index 0000000..2302a96
+--- /dev/null
++++ b/review.test.js
+@@ -0,0 +1,58 @@
++// node --test
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {review, sources} from './review.js'
++
++const found = (path, text) => review([{path, text}]).map(f => f.found)
++const has = (path, text, part) => found(path, text).some(f => f.includes(part))
++
++test('a query kept in a variable is still found', () => {
++  assert.ok(has('a.js', 'const sql = `select * from users where id = ${id}`; db.query(sql)', 'glued'))
++  assert.ok(has('a.py', 'sql = f"select * from users where id = {id}"\ncur.execute(sql)', 'glued'))
++  assert.ok(has('a.php', '<?php\n$sql = "SELECT * FROM users WHERE id = $id";\n$db->query($sql);', 'glued'))
++  assert.ok(!has('a.js', 'const sql = "select * from users where id = ?"; db.query(sql, [id])', 'glued'))
++})
++
++test('PHP: a variable inside the string, and Laravel raw calls', () => {
++  assert.ok(has('a.php', '<?php\n$db->query("SELECT * FROM users WHERE id = $id");', 'glued'))
++  assert.ok(has('a.php', '<?php\nUser::whereRaw("id = $id")->get();', 'glued'))
++  assert.ok(has('a.php', '<?php\nDB::select("select * from users where id = $id");', 'glued'))
++  assert.ok(!has('a.php', '<?php\nUser::whereRaw("id = ?", [$id])->get();', 'glued'))
++  assert.ok(!has('a.php', '<?php\nDB::select("select * from users where id = ?", [$id]);', 'glued'))
++})
++
++test('PHP: eval is found', () => {
++  assert.ok(has('a.php', '<?php\neval($_GET["x"]);', 'run as code'))
++  assert.ok(!has('a.php', '<?php\n$this->eval($x);', 'run as code'))
++})
++
++test('a password that only contains the word test is still found', () => {
++  assert.ok(has('a.js', 'const password = "Protest2026!x"', 'key or password'))
++  assert.ok(!has('a.js', 'const password = "test12345"', 'key or password'))
++  assert.ok(!has('a.js', 'const password = "my_test_value"', 'key or password'))
++})
++
++test('comments at the end of a line and strings are not code', () => {
++  assert.ok(!has('a.js', 'const a = 1 // nie używaj eval(x)', 'run as code'))
++  assert.ok(!has('a.js', 'const a = 1 /* eval(x) */', 'run as code'))
++  assert.ok(!has('a.js', 'const hint = "do not call eval(x) here"', 'run as code'))
++  assert.ok(!has('a.py', 'a = 1  # eval(x)', 'run as code'))
++  assert.ok(has('a.js', 'const a = eval(x) // why', 'run as code'))
++  assert.ok(has('a.js', 'const url = "http://x"; eval(y)', 'run as code'))
++})
++
++test('cleaned HTML is not reported', () => {
++  assert.ok(!has('a.js', 'el.innerHTML = DOMPurify.sanitize(x)', 'as HTML'))
++  assert.ok(has('a.js', 'el.innerHTML = x', 'as HTML'))
++})
++
++test('PHP: md5 as a cache key is not a safety problem', () => {
++  assert.ok(!has('a.php', '<?php\n$key = md5($url);', 'Old hash'))
++  assert.ok(has('a.php', '<?php\n$hash = md5($password);', 'Old hash'))
++})
++
++test('files that guard the door are read before the largest ones', () => {
++  const tree = [{type: 'blob', path: 'src/big.js', size: 9000}, {type: 'blob', path: 'src/huge.js', size: 8000}, {type: 'blob', path: 'app/Http/Controllers/PaymentController.php', size: 300}, {type: 'blob', path: 'src/auth.js', size: 200}]
++  const first = sources(tree).slice(0, 3).map(f => f.path)
++  assert.ok(first.includes('src/auth.js') && first.includes('app/Http/Controllers/PaymentController.php'), first.join(' '))
++})

@@ -103,7 +103,7 @@ A link such as `https://th00masml.github.io/fixtrail/#check/expressjs/express` o
 It looks for about twenty well-known mistakes, such as keys in the code, queries glued from text, swallowed errors and missing tests. These are fixed rules, not a person or an AI model. They can be wrong and they miss problems in the logic, so check each finding.
 
 - JavaScript, TypeScript and Python have the most rules. PHP, Java, C# and Go have a few.
-- In a repository it reads the 24 largest code files and says how many there are. For an account it reads the 12 repositories changed last, six files in each, and leaves out forks, archived and empty ones.
+- In a repository it reads 24 code files, taking turns between those that guard the door (login, API, payments) and the largest ones, and says how many there are. For an account it reads the 12 repositories changed last, six files in each, and leaves out forks, archived and empty ones.
 - Packages are checked when `package-lock.json` or `requirements.txt` gives exact versions.
 - Private repositories cannot be read. Paste their code instead.
 - GitHub lets one visitor make 60 requests an hour and 10 searches a minute. A repository check uses two requests and up to three searches, an account check up to 13 requests, a comparison two for each repository.

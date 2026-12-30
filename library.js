@@ -13,6 +13,7 @@ const LIBRARY = {
   'A system command built from text': ['About an hour', SO(3172470, "Meaning of shell=True in subprocess"), read('Python: subprocess', 'https://docs.python.org/3/library/subprocess.html'), read('OWASP: how the attack works', 'https://owasp.org/www-community/attacks/Command_Injection'), ruff('subprocess-popen-with-shell-equals-true')],
   'Text put into the page as HTML': ['About an hour', SO(6234773, 'Escape HTML special characters in JavaScript'), read('web.dev: Trusted Types', 'https://web.dev/articles/trusted-types'), read('OWASP: how the attack works', 'https://owasp.org/www-community/attacks/xss/'), tool('DOMPurify', 'https://github.com/cure53/DOMPurify')],
   'Text is run as code': ['About an hour', SO(86513, 'Why is eval a bad idea in JavaScript?'), eslint('no-eval')],
+  'Text is run as code in PHP': ['About an hour', read('PHP manual: eval', 'https://www.php.net/manual/en/function.eval.php')],
   'Text is run as code in Python': ['About an hour', SO(1832940, "Why is using eval a bad practice?"), ruff('suspicious-eval-usage')],
   'Certificate checks are switched off': ['About an hour', SO(61691212, 'Node.js: self signed certificate'), SO(25981703, 'Python: certificate verify failed'), ruff('request-with-no-cert-validation')],
   'Old hash function (MD5 or SHA-1)': ['About an hour', SO(401656, 'Secure hash and salt for passwords'), read('Troy Hunt: what hashing a password means', 'https://www.troyhunt.com/we-didnt-encrypt-your-password-we-hashed-it-heres-what-that-means/'), ruff('hashlib-insecure-hash-function')],
