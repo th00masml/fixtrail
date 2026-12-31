@@ -64,3 +64,16 @@ test('one line of code is code, a few words are a search', async () => {
   for (const words of ['react hooks tutorial', 'password manager in rust', 'how to use eval safely', 'laravel whereRaw usage', 'name = value pairs in ini files'])
     assert.equal(guess(words).kind, 'find', words)
 })
+
+test('pasted PHP is read as PHP without its opening tag', () => {
+  const pasted = text => review([{path: 'Pasted code', text}]).map(f => f.found)
+  assert.ok(pasted('User::whereRaw("id = $id")').some(f => f.includes('glued')))
+  assert.ok(pasted('$db->query("SELECT * FROM users WHERE id = $id")').some(f => f.includes('glued')))
+  assert.ok(pasted('eval($_GET["x"])').some(f => f.includes('run as code')))
+  assert.ok(pasted('$hash = md5($password);').some(f => f.includes('Old hash')))
+  assert.deepEqual(pasted('$key = md5($url)'), [])
+  // jQuery and plain JavaScript stay JavaScript
+  assert.ok(pasted('const $el = $("#a"); $el.innerHTML = x').some(f => f.includes('as HTML')))
+  assert.ok(pasted('el.innerHTML = x').some(f => f.includes('as HTML')))
+  assert.ok(pasted('const sql = `select * from users where id = ${id}`; db.query(sql)').some(f => f.includes('glued')))
+})

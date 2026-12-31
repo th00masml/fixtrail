@@ -97,7 +97,7 @@ export function mask(text, lang) {
   return {code: code.join(''), bare: bare.join('')}
 }
 function guessLanguage(text) {
-  if (/<\?php/.test(text)) return 'php'
+  if (/<\?php/.test(text) || /\$\w+\s*->\s*\w+|\b[A-Z]\w*::\w+\s*\(|(?:^|[\s(;])\$[a-z_]\w*\s*=[^=>]|\$_(?:GET|POST|REQUEST|SERVER|COOKIE)\b/m.test(text) && !/=>\s*[{(]|\bconst |\blet |\bfunction\s*\*?\s*\w*\s*\([^)$]*\)\s*\{[^$]*$/.test(text)) return 'php'
   if (/^package \w+$/m.test(text)) return 'go'
   if (/^\s*(?:def |class |if |for |while |try|except|with |elif |else)[^{;\n]*:\s*(?:#.*)?$/m.test(text) || /^(?:from \S+ )?import [\w., ]+$/m.test(text)) return 'py'
   if (/\bpublic (?:static |final )*(?:class|void)\b/.test(text)) return /\busing System\b/.test(text) ? 'cs' : 'java'
